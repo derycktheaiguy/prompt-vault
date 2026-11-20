@@ -4,7 +4,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-promptvault}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-promptvault_dev_password}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-promptvault}
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -41,7 +41,7 @@ services:
     tmpfs:
       - /tmp
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://promptvault:promptvault_dev_password@db:5432/promptvault}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       MASTER_KEY_FILE: /run/secrets/master_key
       MODEL_PROFILES_DIR: /app/model-profiles
       EXPORT_DIR: /exports
@@ -88,7 +88,7 @@ services:
     tmpfs:
       - /tmp
     environment:
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://promptvault:promptvault_dev_password@db:5432/promptvault}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env}
       MASTER_KEY_FILE: /run/secrets/master_key
       MODEL_PROFILES_DIR: /app/model-profiles
       EXPORT_DIR: /exports

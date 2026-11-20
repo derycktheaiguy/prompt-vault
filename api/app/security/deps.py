@@ -1,3 +1,4 @@
+import secrets
 from datetime import datetime, timezone
 from typing import Optional
 from fastapi import Depends, HTTPException, Request, status
@@ -81,7 +82,7 @@ def get_current_user(
     # Enforce CSRF on state-changing requests using cookie auth
     if request.method not in SAFE_METHODS:
         csrf_header = request.headers.get("X-CSRF-Token", "")
-        if not csrf_header or csrf_header != session.csrf_token:
+        if not csrf_header or not secrets.compare_digest(csrf_header, session.csrf_token or ""):
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="CSRF token missing or invalid")
 
     request.state.auth_method = "session"
@@ -89,6 +90,20 @@ def get_current_user(
     user = db.query(User).filter(User.id == session.owner_id).first()
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    return user
+
+
+def require_session_user(request: Request, user: User = Depends(get_current_user)) -> User:
+    """
+    Account-security actions (minting API tokens, changing 2FA) need an interactive
+    login session. A Personal Access Token can never be used to create another token
+    or reset two-factor, so a leaked read-only token cannot escalate itself.
+    """
+    if getattr(request.state, "auth_method", "") != "session":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This action requires an interactive login session, not an API token",
+        )
     return user
 
 

@@ -8,9 +8,34 @@ document.addEventListener("DOMContentLoaded", async () => {
   if (stored.vaultUrl) urlInput.value = stored.vaultUrl;
   if (stored.vaultToken) tokenInput.value = stored.vaultToken;
 
+  function showMessage(text, color) {
+    resultsDiv.replaceChildren();
+    const msg = document.createElement("div");
+    msg.style.fontSize = "11px";
+    msg.style.color = color;
+    msg.textContent = text;
+    resultsDiv.appendChild(msg);
+  }
+
   document.getElementById("saveCfg").addEventListener("click", async () => {
+    const vaultUrl = urlInput.value.trim();
+    let origin;
+    try {
+      const parsed = new URL(vaultUrl);
+      if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("bad scheme");
+      origin = `${parsed.origin}/*`;
+    } catch {
+      showMessage("Vault URL must start with http:// or https://", "#f87171");
+      return;
+    }
+    // The extension may only call hosts the user grants, so ask for this vault's origin.
+    const granted = await chrome.permissions.request({ origins: [origin] });
+    if (!granted) {
+      showMessage("Permission to reach your Vault was denied.", "#f87171");
+      return;
+    }
     await chrome.storage.local.set({
-      vaultUrl: urlInput.value.trim(),
+      vaultUrl,
       vaultToken: tokenInput.value.trim(),
     });
     loadPrompts("");
@@ -19,7 +44,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   async function loadPrompts(q) {
     const { vaultUrl, vaultToken } = await chrome.storage.local.get(["vaultUrl", "vaultToken"]);
     if (!vaultUrl || !vaultToken) {
-      resultsDiv.innerHTML = "<div style='font-size:11px;color:#a1a1aa'>Configure your Vault URL & PAT below.</div>";
+      showMessage("Configure your Vault URL & PAT below.", "#a1a1aa");
       return;
     }
     try {
@@ -27,14 +52,18 @@ document.addEventListener("DOMContentLoaded", async () => {
       const resp = await fetch(`${base}/api/prompts?q=${encodeURIComponent(q)}`, {
         headers: { Authorization: `Bearer ${vaultToken}` },
       });
+      if (!resp.ok) throw new Error(`Vault returned HTTP ${resp.status}`);
       const list = await resp.json();
       // Favorites first
       list.sort((a, b) => (b.is_favorite ? 1 : 0) - (a.is_favorite ? 1 : 0));
-      resultsDiv.innerHTML = "";
+      resultsDiv.replaceChildren();
       list.slice(0, 8).forEach((p) => {
         const row = document.createElement("div");
         row.className = "item";
-        row.innerHTML = `<span>${p.is_favorite ? "★ " : ""}${p.title}</span>`;
+        const label = document.createElement("span");
+        // Prompt titles can come from imported content, so never render them as HTML.
+        label.textContent = `${p.is_favorite ? "★ " : ""}${p.title}`;
+        row.appendChild(label);
         const btn = document.createElement("button");
         btn.textContent = "Insert";
         btn.onclick = async () => {
@@ -46,6 +75,10 @@ document.addEventListener("DOMContentLoaded", async () => {
             },
             body: JSON.stringify({ profile_id: "generic", format: "plain" }),
           });
+          if (!copyResp.ok) {
+            btn.textContent = "Failed";
+            return;
+          }
           const data = await copyResp.json();
           const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
           if (tab?.id) {
@@ -63,7 +96,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         resultsDiv.appendChild(row);
       });
     } catch (e) {
-      resultsDiv.innerHTML = `<div style='font-size:11px;color:#f87171'>Error: ${e.message}</div>`;
+      showMessage(`Error: ${e.message}`, "#f87171");
     }
   }
 

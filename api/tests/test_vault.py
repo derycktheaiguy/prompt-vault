@@ -357,3 +357,49 @@ def test_full_api_lifecycle_setup_chains_copy_policy_export():
         assert imp_res.json()["imported_count"] == 3
         # Re-importing identical prompts flags duplicates (>= 0.92 similarity)
         assert len(imp_res.json()["duplicates_flagged"]) == 3
+
+
+# -------------------- Auth hardening regression tests --------------------
+
+def test_read_only_pat_cannot_mint_tokens_or_reset_totp():
+    with TestClient(app) as client:
+        setup = client.post(
+            "/api/auth/setup",
+            json={"email": "owner@example.com", "password": "SuperSecurePassword!2026"},
+        )
+        csrf = setup.json()["csrf_token"]
+        pat = client.post(
+            "/api/auth/tokens",
+            headers={"X-CSRF-Token": csrf},
+            json={"name": "read only", "scopes": ["read"]},
+        ).json()["token"]
+
+        anon = TestClient(app)
+        bearer = {"Authorization": f"Bearer {pat}"}
+        assert anon.get("/api/prompts", headers=bearer).status_code == 200
+        escalate = anon.post(
+            "/api/auth/tokens", headers=bearer, json={"name": "evil", "scopes": ["write"]}
+        )
+        assert escalate.status_code == 403
+        assert anon.post("/api/auth/totp/setup", headers=bearer).status_code == 403
+
+
+def test_failed_totp_codes_lock_the_account():
+    with TestClient(app) as client:
+        setup = client.post(
+            "/api/auth/setup",
+            json={
+                "email": "owner@example.com",
+                "password": "SuperSecurePassword!2026",
+                "enable_totp": True,
+            },
+        )
+        assert setup.json()["totp_secret"]
+        creds = {"email": "owner@example.com", "password": "SuperSecurePassword!2026"}
+        codes = []
+        for _ in range(5):
+            r = client.post("/api/auth/login", json={**creds, "totp_code": "000000"})
+            codes.append(r.status_code)
+        assert codes[:4] == [401] * 4
+        locked = client.post("/api/auth/login", json={**creds, "totp_code": "000000"})
+        assert locked.status_code == 429

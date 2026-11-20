@@ -3,7 +3,12 @@
   "name": "Prompt Vault Companion",
   "version": "1.0.0",
   "description": "Save highlighted prompts straight to your Prompt Vault Inbox and insert Favorites directly into ChatGPT, Claude, and Gemini.",
-  "permissions": ["contextMenus", "storage", "clipboardWrite", "activeTab"],
+  "permissions": [
+    "contextMenus",
+    "storage",
+    "clipboardWrite",
+    "activeTab"
+  ],
   "host_permissions": [
     "https://chatgpt.com/*",
     "https://chat.openai.com/*",
@@ -25,13 +30,17 @@
         "https://claude.ai/*",
         "https://gemini.google.com/*"
       ],
-      "js": ["src/content.js"],
+      "js": [
+        "src/content.js"
+      ],
       "run_at": "document_idle"
     }
   ],
   "web_accessible_resources": [
     {
-      "resources": ["selectors.json"],
+      "resources": [
+        "selectors.json"
+      ],
       "matches": [
         "https://chatgpt.com/*",
         "https://chat.openai.com/*",
@@ -39,5 +48,9 @@
         "https://gemini.google.com/*"
       ]
     }
+  ],
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
   ]
 }

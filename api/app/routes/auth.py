@@ -18,11 +18,13 @@ from app.security import (
     verify_password,
     verify_totp_code,
 )
-from app.security.deps import get_current_user, log_audit, require_admin
+from app.security.deps import get_current_user, log_audit, require_admin, require_session_user
 from app.services.seed import seed_database
 
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+_DUMMY_PASSWORD_HASH = hash_password("prompt-vault-timing-equalizer")
 
 
 class SetupRequest(BaseModel):
@@ -185,6 +187,8 @@ def login(
     now = datetime.now(timezone.utc)
 
     if not user:
+        # Run a hash verification anyway so response time does not reveal which emails exist.
+        verify_password(payload.password, _DUMMY_PASSWORD_HASH)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")
 
     if user.locked_until:
@@ -214,6 +218,11 @@ def login(
         secret = decrypt_secret(user.totp_secret)
         if not verify_totp_code(secret, payload.totp_code):
             user.failed_login_attempts += 1
+            if user.failed_login_attempts >= settings.login_max_attempts:
+                user.locked_until = now + timedelta(minutes=settings.login_lockout_minutes)
+                log_audit(db, actor=user.email, action="account_lockout", target=user.id, ip=client_ip, owner_id=user.id)
+            else:
+                log_audit(db, actor=user.email, action="totp_failed", target=user.id, ip=client_ip, owner_id=user.id)
             db.commit()
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid TOTP code")
 
@@ -303,7 +312,7 @@ def update_my_preferences(
 
 
 @router.post("/totp/setup")
-def setup_totp(user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict[str, Any]:
+def setup_totp(user: User = Depends(require_session_user), db: Session = Depends(get_db)) -> dict[str, Any]:
     secret = generate_totp_secret()
     user.totp_secret = encrypt_secret(secret)
     user.totp_enabled = False
@@ -317,7 +326,7 @@ def setup_totp(user: User = Depends(get_current_user), db: Session = Depends(get
 @router.post("/totp/enable")
 def enable_totp(
     payload: TotpVerifyRequest,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_session_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     if not user.totp_secret:
@@ -397,7 +406,7 @@ def list_api_tokens(user: User = Depends(get_current_user), db: Session = Depend
 @router.post("/tokens", status_code=status.HTTP_201_CREATED)
 def create_api_token(
     payload: PatCreateRequest,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_session_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     valid_scopes = {"read", "write", "copy-only"}
@@ -437,7 +446,7 @@ def create_api_token(
 @router.delete("/tokens/{token_id}")
 def revoke_api_token(
     token_id: str,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_session_user),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
     pat = db.query(ApiToken).filter(ApiToken.id == token_id, ApiToken.user_id == user.id).first()
