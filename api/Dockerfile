@@ -3,10 +3,14 @@ FROM python:3.12.16-slim@sha256:5e2bdb1b0d542d5039cffb8181c65930093949194a65c365
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-# pg_dump must be the same major version as the server (pgvector pg16 in
-# docker-compose.yml), so install postgresql-client-16 from the official
-# PostgreSQL apt repository instead of Debian's default client version.
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
+# 1. Apply Debian security updates. The base image is pinned by digest, so
+#    without this, already-fixed CVEs stay in the image (and fail the Trivy
+#    scan in CI) until the digest is bumped.
+# 2. pg_dump must match the server's major version (pgvector pg16 in
+#    docker-compose.yml), so install postgresql-client-16 from the official
+#    PostgreSQL apt repository instead of Debian's default client.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends ca-certificates curl \
     && . /etc/os-release \
     && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc -o /usr/share/keyrings/pgdg.asc \
     && echo "deb [signed-by=/usr/share/keyrings/pgdg.asc] https://apt.postgresql.org/pub/repos/apt ${VERSION_CODENAME}-pgdg main" \

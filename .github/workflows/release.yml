@@ -1,6 +1,6 @@
 name: Release images
 
-# Runs when a version tag such as v1.0.0 is pushed. Builds the api and web images,
+# Runs when a version tag such as v1.0.0 is pushed. Builds the api, web and proxy images,
 # pushes them to GitHub Container Registry, attaches a BuildKit SBOM and
 # provenance attestation, signs each image with Sigstore cosign (keyless,
 # GitHub OIDC), and publishes an SPDX SBOM file per image as a workflow artifact.
@@ -23,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [api, web]
+        service: [api, web, proxy]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

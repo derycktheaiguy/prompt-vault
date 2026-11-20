@@ -8,10 +8,16 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
+# Caddy rebuilt with patched Go dependencies; see proxy/Dockerfile for why.
+FROM caddy:2.11.9-builder-alpine@sha256:646fee578e680989ca5c7fd1ce6f1de574d19fd71ef2221810cc0510a9f40c86 AS caddy-build
+RUN xcaddy build v2.11.9 \
+    --replace golang.org/x/net=golang.org/x/net@v0.62.0 \
+    --output /usr/bin/caddy
+
 FROM caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 
-RUN apk add --no-cache libcap && setcap -r /usr/bin/caddy
-RUN adduser -D -u 10001 vaultweb
+COPY --from=caddy-build /usr/bin/caddy /usr/bin/caddy
+RUN apk upgrade --no-cache && adduser -D -u 10001 vaultweb
 ENV XDG_DATA_HOME=/tmp \
     XDG_CONFIG_HOME=/tmp
 COPY --from=builder /app/dist /srv
