@@ -29,6 +29,8 @@ extension/dist/
 backups/
 exports/
 tmp/
+*.db
+*.tsbuildinfo
 
 # OS & Editors
 .DS_Store
