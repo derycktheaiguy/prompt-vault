@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+from app.config import settings
 from app.database import get_db
 from app.models import LLMCall, ModelAssignment, Provider, ProviderPolicy, Setting, User
 from app.security import encrypt_secret, mask_api_key
@@ -29,7 +30,8 @@ class ProviderCreate(BaseModel):
     is_local: bool = False
     timeout_seconds: int = Field(30, ge=2, le=300)
     max_retries: int = Field(2, ge=0, le=5)
-    daily_cap_usd: float = Field(10.0, ge=0.0)
+    # None means use DEFAULT_DAILY_SPEND_CAP_USD from the environment.
+    daily_cap_usd: Optional[float] = Field(None, ge=0.0)
 
 
 class ProviderUpdate(BaseModel):
@@ -150,7 +152,9 @@ def create_provider(
         is_local=payload.is_local,
         timeout_seconds=payload.timeout_seconds,
         max_retries=payload.max_retries,
-        daily_cap_usd=payload.daily_cap_usd,
+        daily_cap_usd=(
+            payload.daily_cap_usd if payload.daily_cap_usd is not None else settings.default_daily_spend_cap_usd
+        ),
     )
     db.add(prov)
     db.commit()

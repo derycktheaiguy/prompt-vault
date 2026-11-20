@@ -3,6 +3,7 @@ import curses
 import json
 import os
 import shutil
+import ssl
 import subprocess
 import sys
 from pathlib import Path
@@ -37,10 +38,28 @@ def load_cli_config() -> dict[str, str]:
             resolved_token = ""
     if not resolved_token:
         resolved_token = cfg.get("token", "")
-    return {"url": resolved_url, "token": resolved_token}
+    ca_cert = os.getenv("VAULT_CA_CERT", "") or cfg.get("ca_cert", "")
+    return {"url": resolved_url, "token": resolved_token, "ca_cert": ca_cert}
 
 
-def save_cli_config(url: str, token: str) -> None:
+def tls_verify_setting(ca_cert: str) -> ssl.SSLContext:
+    """
+    HTTPS certificates are always verified. A self-hosted vault uses Caddy's local
+    certificate authority, so point the CLI at its root certificate with
+    `vault config --ca-cert caddy-root.crt` or VAULT_CA_CERT. Otherwise the
+    system trust store is used. Verification is never turned off: without it,
+    anyone on the network could impersonate the vault and capture the token.
+    """
+    context = ssl.create_default_context()
+    if ca_cert:
+        path = Path(ca_cert).expanduser()
+        if not path.is_file():
+            sys.exit(f"CA certificate not found: {path}. Fix it with `vault config --ca-cert <path>`.")
+        context.load_verify_locations(cafile=str(path))
+    return context
+
+
+def save_cli_config(url: str, token: str, ca_cert: str | None = None) -> None:
     CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
     stored_in_keychain = False
     if keyring is not None:
@@ -50,6 +69,8 @@ def save_cli_config(url: str, token: str) -> None:
         except Exception:
             stored_in_keychain = False
     payload = {"url": url.rstrip("/")}
+    if ca_cert:
+        payload["ca_cert"] = str(Path(ca_cert).expanduser().resolve())
     if not stored_in_keychain:
         payload["token"] = token
     CONFIG_PATH.write_text(json.dumps(payload, indent=2), encoding="utf-8")
@@ -87,12 +108,28 @@ def api_request(method: str, path: str, json_body: Any = None, params: dict[str,
     if cfg["token"]:
         headers["Authorization"] = f"Bearer {cfg['token']}"
     url = f"{cfg['url']}{path}"
-    with httpx.Client(verify=False, timeout=20.0) as client:
-        resp = client.request(method, url, headers=headers, json=json_body, params=params)
-        resp.raise_for_status()
-        if resp.headers.get("content-type", "").startswith("application/json"):
-            return resp.json()
-        return resp.text
+    try:
+        with httpx.Client(verify=tls_verify_setting(cfg["ca_cert"]), timeout=20.0) as client:
+            resp = client.request(method, url, headers=headers, json=json_body, params=params)
+    except httpx.ConnectError as exc:
+        if "CERTIFICATE_VERIFY_FAILED" in str(exc):
+            sys.exit(
+                f"Could not verify the HTTPS certificate of {cfg['url']}.\n"
+                "Export the vault's local certificate authority and point the CLI at it:\n"
+                "  docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt\n"
+                "  vault config --url <url> --token <token> --ca-cert ./caddy-root.crt"
+            )
+        sys.exit(f"Could not connect to {cfg['url']}: {exc}")
+    if resp.status_code in (401, 403):
+        try:
+            detail = resp.json().get("detail", resp.text)
+        except ValueError:
+            detail = resp.text
+        sys.exit(f"Request refused ({resp.status_code}): {detail}")
+    resp.raise_for_status()
+    if resp.headers.get("content-type", "").startswith("application/json"):
+        return resp.json()
+    return resp.text
 
 
 def cmd_search(args: argparse.Namespace) -> None:
@@ -238,6 +275,10 @@ def main() -> None:
     p_login = sub.add_parser("config", help="Save Vault server URL and Personal Access Token")
     p_login.add_argument("--url", required=True)
     p_login.add_argument("--token", required=True)
+    p_login.add_argument(
+        "--ca-cert",
+        help="Root certificate to trust for HTTPS, e.g. the vault's caddy-root.crt",
+    )
 
     p_search = sub.add_parser("search", help="Search prompts in the Vault")
     p_search.add_argument("query", nargs="?", default="")
@@ -265,7 +306,9 @@ def main() -> None:
 
     args = parser.parse_args()
     if args.command == "config":
-        save_cli_config(args.url, args.token)
+        if args.ca_cert and not Path(args.ca_cert).expanduser().is_file():
+            sys.exit(f"CA certificate not found: {args.ca_cert}")
+        save_cli_config(args.url, args.token, args.ca_cert)
         print("Saved Vault configuration.")
     elif args.command == "search":
         cmd_search(args)

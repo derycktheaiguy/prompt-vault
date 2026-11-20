@@ -147,3 +147,19 @@ def test_admin_actions_reject_every_token_but_allow_the_session(vault):
     session = vault["session"]
     assert session.get("/api/auth/audit-log").status_code == 200
     assert session.get("/api/auth/users").status_code == 200
+
+
+def test_new_provider_gets_default_daily_spend_cap(vault, monkeypatch):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "default_daily_spend_cap_usd", 3.5)
+    session = vault["session"]
+    base = {"adapter": "openai_compatible", "base_url": "http://127.0.0.1:9/v1", "api_key": "sk-test-0000000000"}
+    r = session.post("/api/providers", headers=vault["session_headers"], json={**base, "name": "Default cap"})
+    assert r.status_code == 201, r.text
+    assert r.json()["daily_cap_usd"] == 3.5
+    r = session.post(
+        "/api/providers", headers=vault["session_headers"], json={**base, "name": "Explicit cap", "daily_cap_usd": 1.25}
+    )
+    assert r.status_code == 201, r.text
+    assert r.json()["daily_cap_usd"] == 1.25

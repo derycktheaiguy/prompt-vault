@@ -106,6 +106,9 @@ All settings live in `.env`. The ones you are most likely to change:
 | `SECURE_COOKIES` | `true` | Send session cookies over HTTPS only. Leave on. |
 | `AGENT_RATE_LIMIT_PER_MINUTE` | `20` | AI requests per user per minute. |
 | `LOGIN_RATE_LIMIT_PER_MINUTE` | `10` | Sign-in attempts per IP address per minute. |
+| `LOGIN_MAX_ATTEMPTS` / `LOGIN_LOCKOUT_MINUTES` | `5` / `15` | Failed sign-ins before an account is locked, and for how long. |
+| `SESSION_TTL_HOURS` | `168` | How long a browser sign-in lasts. |
+| `DEFAULT_DAILY_SPEND_CAP_USD` | `10.00` | Daily spending cap given to each new AI provider. |
 | `BACKUP_HOUR_UTC` | `3` | Hour (UTC) after which the nightly backup runs. |
 | `BACKUP_RETENTION_DAYS` | `14` | How long backups are kept. |
 
@@ -127,27 +130,20 @@ No token can manage providers, keys, users, policies, settings, or the audit log
 
 ### Create a token
 
-Tokens are created from a signed-in session. Until the web UI has a tokens screen, use `curl` (add `"totp_code": "123456"` to the login body if you use two-factor):
+1. Sign in to the web app and open **Settings → Providers & Security**.
+2. Under **Personal Access Tokens**, enter a name (one per device, such as "Laptop CLI"), pick a scope and an expiry, and click **Create token**.
+3. Copy the token (`pv_pat_...`) right away and store it in a password manager. It is shown only once.
 
-```bash
-VAULT=https://localhost:8443
-CSRF=$(curl -s --cacert caddy-root.crt -c vault.cookies -H 'Content-Type: application/json' \
-  -d '{"email":"you@example.com","password":"your-password"}' \
-  "$VAULT/api/auth/login" | python3 -c 'import sys,json; print(json.load(sys.stdin)["csrf_token"])')
-curl -s --cacert caddy-root.crt -b vault.cookies -H "X-CSRF-Token: $CSRF" -H 'Content-Type: application/json' \
-  -d '{"name":"laptop CLI","scopes":["write"],"expires_in_days":90}' \
-  "$VAULT/api/auth/tokens"
-rm vault.cookies
-```
-
-The response contains the token (`pv_pat_...`). It is shown only once, so store it in a password manager. Tokens are stored hashed, expire after `expires_in_days`, and can be revoked at any time.
+The same list shows each token's scope, expiry, and when it was last used. **Revoke** cuts a token off immediately. Tokens are stored hashed, so a lost token cannot be recovered, only replaced.
 
 ### `vault` CLI and terminal UI
 
 ```bash
 pip install ./cli
-vault config --url https://localhost:8443 --token pv_pat_your_token
+vault config --url https://localhost:8443 --token pv_pat_your_token --ca-cert ./caddy-root.crt
 ```
+
+The CLI always verifies the vault's HTTPS certificate, so it can't be fooled into sending your token to an impostor. `--ca-cert` points it at the local certificate authority you exported in Quick start step 6. You can skip it if your system already trusts that certificate, or set `VAULT_CA_CERT` instead. The token is kept in your system keychain when one is available.
 
 | Command | What it does |
 | --- | --- |

@@ -2,6 +2,7 @@ import React, { useEffect, useState, useCallback } from "react";
 import DOMPurify from "dompurify";
 import { marked } from "marked";
 import { apiFetch, copyToClipboardWithFallback, setCsrfToken } from "./api";
+import TokensPanel from "./components/TokensPanel";
 import { PromptBuilderModal } from "./components/PromptBuilderModal";
 import {
   Copy,
@@ -807,6 +808,8 @@ export default function App() {
                 Manage OpenAI-compatible and Ollama native endpoints, Local Only Mode, and country/vendor policies.
               </p>
             </div>
+
+            <TokensPanel userRole={user?.role} showToast={showToast} />
 
             {/* Policy Presets & Local Only Mode */}
             <div className="p-5 rounded-xl border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4">
