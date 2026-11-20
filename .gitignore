@@ -36,3 +36,6 @@ tmp/
 .DS_Store
 Thumbs.db
 *.swp
+
+# Local design references (not for the repo)
+/Pasted image.png

@@ -1,51 +1,114 @@
-# Prompt Vault
-
 <p align="center">
-  <img src="docs/assets/hero-banner.jpg" alt="Prompt Vault — Self-Hosted Prompt Library, Universal LLM Layer & 95% Clarity Engine" width="100%" />
+  <img src="docs/assets/hero-banner.jpg" alt="Prompt Vault: self-hosted prompt library, universal LLM layer, and Clarity Engine" width="100%" />
 </p>
 
-**Self-hosted, standalone prompt library, universal LLM provider layer, Clarity Engine, and frontier model formatter.**
+<h1 align="center">Prompt Vault</h1>
 
-Licensed under the **Apache License 2.0**.
+<p align="center">
+  A self-hosted prompt library with a universal LLM provider layer, a clarity scoring engine, and per-model formatting for Claude, ChatGPT, and Gemini.
+</p>
 
----
-
-## Core Capabilities
-
-1. **Categorized & Searchable Vault:** Store prompts with nested categories, tags, 1–5 ratings, full version history, and both keyword + vector semantic search.
-2. **One-Click Copy & Fill-and-Copy:** Automatically detects `[BRACKETED FIELDS]` and `{{double_braces}}`, prefills from saved presets (e.g., *TCF Profile*), runs the **Profile Linter** and **Secret Scrubber**, and copies in under 5 seconds.
-3. **Frontier Model Profiles (`Copy for`):** Instant, offline template rendering for **Claude** (XML tags), **ChatGPT** (Markdown headings + XML context), and **Gemini** (consistent XML), each citing official vendor docs in `/model-profiles/*.yaml`.
-4. **Dual-Tab Prompt Builder:**
-   - **Tab 1: Quick Form Builder:** Structured 8-field builder (*What should the AI do?*, *Role*, *Audience*, *Context*, *Output Format*, *Tone*, *Length*, *Example*, *Rules*) generating canonical 6-section prompts plus shorter and detailed variations.
-   - **Tab 2: Interactive Clarity Engine (The 95% Rule):** Scores rough drafts across 8 weighted rubric dimensions and asks up to 3 multiple-choice clarifying questions per round until clarity reaches 95%+ (with no dimension below 80%).
-5. **The Librarian Agent:** Auto-files Inbox prompts with category, tags, title, summary, detected variables, duplicate detection, and a one-line reasoning note.
-6. **Universal Provider Layer & Policy Engine:** Connects to OpenAI, OpenRouter, Ollama (Local `/v1` and Ollama Cloud `/api`), LM Studio, NVIDIA NIM (Hosted & Self-Hosted), DeepSeek, and Custom endpoints. Includes **Local Only Mode** and one-click **"US frontier only"** provider policies.
-7. **Lego Brick Chains & Model Arena:** Pre-seeded with two 4-step content systems (*Home Services* and *The Contractors Friend*), plus side-by-side Model Arena evaluation and Token/Cost Preview.
-8. **Reach Everywhere:** Responsive PWA web app, Chrome/Firefox Manifest V3 Browser Extension (`/extension`), `vault` Python CLI & curses TUI (`/cli`), and read-only MCP Server (`/mcp`).
+<p align="center">
+  <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache%202.0-blue.svg" /></a>
+  <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-3776AB.svg" />
+  <img alt="FastAPI" src="https://img.shields.io/badge/api-FastAPI-009688.svg" />
+  <img alt="React" src="https://img.shields.io/badge/web-React%2018-61DAFB.svg" />
+</p>
 
 ---
 
-## Quick Start (One-Command Docker Install)
+## Why Prompt Vault
 
-1. Generate your 32-byte master encryption key inside `./secrets/master.key` and copy `.env.example` to `.env`:
+Good prompts get lost in chat histories, notes apps, and bookmarks. Prompt Vault keeps them in one place you control. It runs on your own machine with Docker, stores everything in your own Postgres database, and never ships with default credentials.
+
+## Features
+
+- **Searchable library.** Nested categories, tags, 1 to 5 star ratings, full version history, and keyword plus vector search.
+- **Fill and copy.** Detects `[BRACKETED FIELDS]` and `{{double_braces}}`, fills them from saved presets, runs the linter and secret scrubber, and copies the result.
+- **Copy for a specific model.** Offline rendering for Claude (XML tags), ChatGPT (Markdown headings), and Gemini. Each profile in [`model-profiles/`](model-profiles) cites the vendor's official documentation.
+- **Prompt Builder.** A structured quick form, plus an interactive Clarity Engine that scores a draft on 8 weighted dimensions and asks clarifying questions until it reaches 95%.
+- **Librarian agent.** Files inbox prompts with a category, tags, title, summary, detected variables, duplicate check, and a one-line reason for each suggestion.
+- **Any LLM provider.** OpenAI, OpenRouter, Ollama, LM Studio, NVIDIA NIM, DeepSeek, or any OpenAI-compatible endpoint. Provider policies include a Local Only Mode and a "US frontier only" preset.
+- **Chains and Arena.** Multi-step prompt chains, and a side-by-side Model Arena with token and cost previews.
+- **Works where you work.** Installable web app (PWA), a Manifest V3 browser extension, the `vault` CLI with a terminal UI, and a read-only MCP server for Claude Code and other MCP clients.
+
+## Security
+
+- Argon2id password hashing, optional TOTP two-factor, and account lockout after repeated failures.
+- HttpOnly, SameSite=Strict session cookies with CSRF protection on every state-changing request.
+- Provider API keys encrypted at rest with AES-256-GCM. The browser only ever sees a masked key.
+- Scoped, expiring, revocable personal access tokens.
+- Role-based access: Viewer, Editor, and Admin.
+- Imported prompt bodies are sanitized with DOMPurify before rendering.
+- Only the Caddy proxy publishes a port, bound to localhost by default. Containers run as non-root with all capabilities dropped.
+
+To report a vulnerability, see [SECURITY.md](SECURITY.md).
+
+## Quick start
+
+**Requirements:** Docker with the Compose plugin, and OpenSSL.
+
+1. Create the master encryption key and your environment file:
+
    ```bash
    mkdir -p secrets
    openssl rand -base64 32 > secrets/master.key
    chmod 600 secrets/master.key
    cp .env.example .env
    ```
-2. Launch the stack:
+
+2. Edit `.env` and replace the placeholder Postgres password in both `POSTGRES_PASSWORD` and `DATABASE_URL`.
+
+3. Start the stack:
+
    ```bash
    docker compose up -d
    ```
-3. Open `https://localhost:8443` in your browser. On first start, the **Setup Wizard** prompts you to create the first Admin account (Argon2id + optional TOTP 2FA). No install ever ships with default credentials.
 
----
+4. Open <https://localhost:8443>. The setup wizard asks you to create the first Admin account.
+
+To include a local Ollama container, run `docker compose --profile ollama up -d`.
+
+## Project layout
+
+| Path | What it holds |
+| --- | --- |
+| `api/` | FastAPI backend, SQLAlchemy models, services, and background worker |
+| `web/` | React, TypeScript, Vite, and Tailwind front end |
+| `extension/` | Manifest V3 browser extension |
+| `cli/` | `vault` command-line tool and terminal UI |
+| `mcp/` | Read-only MCP server |
+| `model-profiles/` | Per-model formatting profiles and their JSON Schema |
+| `proxy/` | Caddy reverse proxy configuration |
+| `docs/` | Architecture decisions, restore guide, and contributor docs |
+
+## Development
+
+Run the API test suite:
+
+```bash
+cd api
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+pytest
+```
+
+Build the web app:
+
+```bash
+cd web
+npm install
+npm run build
+```
 
 ## Documentation
 
-- [Agent Operating Rules (`AGENTS.md`)](AGENTS.md)
-- [Architectural Decisions (`docs/decisions.md`)](docs/decisions.md)
-- [Backup & Restore Guide (`docs/restore.md`)](docs/restore.md)
-- [Adding a Frontier Model Profile (`docs/adding-a-profile.md`)](docs/adding-a-profile.md)
-- [Developer & Agent Handoff Guide (`HANDOFF.md`)](HANDOFF.md)
+- [Architecture decisions](docs/decisions.md)
+- [Backup and restore](docs/restore.md)
+- [Adding a model profile](docs/adding-a-profile.md)
+- [Contributing](CONTRIBUTING.md)
+- [Agent operating rules](AGENTS.md)
+
+## License
+
+Prompt Vault is released under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution.
