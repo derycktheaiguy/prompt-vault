@@ -1,15 +1,12 @@
 import asyncio
-import json
 import os
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from sqlalchemy.orm import Session
-from app.config import settings
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal
 from app.models import BackgroundJob, ExportJob, Prompt
-from app.security import encrypt_secret
-from app.services.export import generate_export_payload
+from app.backup import create_backup, schedule_nightly_backup
 from app.services.librarian import auto_file_prompt, deterministic_text_embedding
 
 
@@ -18,44 +15,6 @@ HEARTBEAT_FILE = Path("/tmp/worker_heartbeat")
 
 def touch_heartbeat() -> None:
     HEARTBEAT_FILE.write_text(datetime.now(timezone.utc).isoformat(), encoding="utf-8")
-
-
-def run_encrypted_backup(db: Session) -> str:
-    """
-    Creates an encrypted JSON snapshot backup of the entire Prompt Vault database
-    using AES-256-GCM and prunes backups older than BACKUP_RETENTION_DAYS (default 14).
-    """
-    backup_dir = Path(settings.backup_dir)
-    backup_dir.mkdir(parents=True, exist_ok=True)
-
-    raw_bytes, _, _ = generate_export_payload(
-        db=db,
-        user_id="system",
-        selection={"mode": "all"},
-        export_format="json",
-        options={
-            "include_versions": True,
-            "include_variables": True,
-            "include_presets": True,
-            "include_ratings": True,
-            "scrubber_action": "keep",
-        },
-    )
-    encrypted_str = encrypt_secret(raw_bytes.decode("utf-8"))
-    ts = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
-    out_file = backup_dir / f"prompt_vault_backup_{ts}.enc"
-    out_file.write_text(encrypted_str, encoding="utf-8")
-
-    # Prune backups older than retention window
-    cutoff = time.time() - (settings.backup_retention_days * 86400)
-    for f in backup_dir.glob("prompt_vault_backup_*.enc"):
-        if f.stat().st_mtime < cutoff:
-            try:
-                f.unlink()
-            except OSError:
-                pass
-
-    return str(out_file)
 
 
 def cleanup_expired_exports(db: Session) -> int:
@@ -104,7 +63,7 @@ async def process_one_job(db: Session, job: BackgroundJob) -> None:
             db.commit()
 
         elif job.job_type == "backup":
-            run_encrypted_backup(db)
+            create_backup(db)
 
         elif job.job_type == "cleanup_exports":
             cleanup_expired_exports(db)
@@ -120,8 +79,8 @@ async def process_one_job(db: Session, job: BackgroundJob) -> None:
 
 
 async def worker_loop() -> None:
-    Base.metadata.create_all(bind=engine)
     last_cleanup = 0.0
+    last_backup_check = 0.0
     while True:
         touch_heartbeat()
         db = SessionLocal()
@@ -139,6 +98,10 @@ async def worker_loop() -> None:
             if time.time() - last_cleanup > 3600:
                 cleanup_expired_exports(db)
                 last_cleanup = time.time()
+
+            if time.time() - last_backup_check > 60:
+                schedule_nightly_backup(db)
+                last_backup_check = time.time()
         finally:
             db.close()
         await asyncio.sleep(2.0)

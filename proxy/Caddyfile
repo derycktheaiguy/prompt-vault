@@ -1,25 +1,39 @@
 {
-  local_certs
+	local_certs
+	# Caddy runs as a non-root user, so it cannot (and should not) edit the host's
+	# trust store. Trust the local CA by hand; see the README.
+	skip_install_trust
+	# Unprivileged ports inside the container. docker-compose.yml maps the host's
+	# HTTP_PORT and HTTPS_PORT to these.
+	http_port 8080
+	https_port 8443
+	# The automatic HTTP-to-HTTPS redirect would point at the container's port, not
+	# the host port people actually use, so the site block below redirects instead.
+	auto_https disable_redirects
+}
+
+http://{$DOMAIN:localhost} {
+	redir https://{host}:{$PUBLIC_HTTPS_PORT:8443}{uri} permanent
 }
 
 {$DOMAIN:localhost} {
-  tls internal
+	tls internal
 
-  header {
-    Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
-    X-Content-Type-Options "nosniff"
-    X-Frame-Options "DENY"
-    Referrer-Policy "strict-origin-when-cross-origin"
-    Permissions-Policy "camera=(), microphone=(), geolocation=()"
-    Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
-    -Server
-  }
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
 
-  handle /api/* {
-    reverse_proxy api:8000
-  }
+	handle /api/* {
+		reverse_proxy api:8000
+	}
 
-  handle {
-    reverse_proxy web:8080
-  }
+	handle {
+		reverse_proxy web:8080
+	}
 }

@@ -9,7 +9,7 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:
-      - vault_internal
+      - vault_db
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -47,8 +47,14 @@ services:
       EXPORT_DIR: /exports
       BACKUP_DIR: /backups
       SECURE_COOKIES: ${SECURE_COOKIES:-true}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
+      LOGIN_MAX_ATTEMPTS: ${LOGIN_MAX_ATTEMPTS:-5}
+      LOGIN_LOCKOUT_MINUTES: ${LOGIN_LOCKOUT_MINUTES:-15}
+      DEFAULT_DAILY_SPEND_CAP_USD: ${DEFAULT_DAILY_SPEND_CAP_USD:-10.00}
       AUTO_FILE_CONFIDENCE_THRESHOLD: ${AUTO_FILE_CONFIDENCE_THRESHOLD:-0.85}
       DUPLICATE_SIMILARITY_THRESHOLD: ${DUPLICATE_SIMILARITY_THRESHOLD:-0.92}
+      AGENT_RATE_LIMIT_PER_MINUTE: ${AGENT_RATE_LIMIT_PER_MINUTE:-20}
+      LOGIN_RATE_LIMIT_PER_MINUTE: ${LOGIN_RATE_LIMIT_PER_MINUTE:-10}
     secrets:
       - master_key
     volumes:
@@ -61,7 +67,8 @@ services:
       db:
         condition: service_healthy
     networks:
-      - vault_internal
+      - vault_db
+      - vault_app
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -93,6 +100,10 @@ services:
       MODEL_PROFILES_DIR: /app/model-profiles
       EXPORT_DIR: /exports
       BACKUP_DIR: /backups
+      BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-3}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
+      AUTO_FILE_CONFIDENCE_THRESHOLD: ${AUTO_FILE_CONFIDENCE_THRESHOLD:-0.85}
+      DUPLICATE_SIMILARITY_THRESHOLD: ${DUPLICATE_SIMILARITY_THRESHOLD:-0.92}
     secrets:
       - master_key
     volumes:
@@ -107,7 +118,8 @@ services:
       api:
         condition: service_healthy
     networks:
-      - vault_internal
+      - vault_db
+      - vault_app
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -133,7 +145,7 @@ services:
     tmpfs:
       - /tmp
     networks:
-      - vault_internal
+      - vault_app
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -150,15 +162,23 @@ services:
       retries: 3
 
   proxy:
-    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    build:
+      context: ./proxy
+      dockerfile: Dockerfile
     restart: unless-stopped
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    # Caddy listens on unprivileged ports 8443/8080 inside the container.
     ports:
-      - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-8443}:443"
-      - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8080}:80"
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-8443}:8443"
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTP_PORT:-8080}:8080"
     environment:
       DOMAIN: ${DOMAIN:-localhost}
+      # Used for the HTTP-to-HTTPS redirect so it points at the published port.
+      PUBLIC_HTTPS_PORT: ${HTTPS_PORT:-8443}
     volumes:
-      - ./proxy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:
@@ -167,13 +187,11 @@ services:
       web:
         condition: service_healthy
     networks:
-      - vault_internal
+      - vault_app
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
-    cap_add:
-      - NET_BIND_SERVICE
     deploy:
       resources:
         limits:
@@ -192,7 +210,7 @@ services:
     volumes:
       - ollama_data:/root/.ollama
     networks:
-      - vault_internal
+      - vault_app
     # Ollama's image stores models under /root/.ollama, so it keeps its root user,
     # but it gets no Linux capabilities, no privilege escalation, and fixed limits.
     security_opt:
@@ -215,7 +233,14 @@ secrets:
     file: ./secrets/master.key
 
 networks:
-  vault_internal:
+  # PostgreSQL lives here alone with the api and worker. internal: true means no
+  # route to the internet and nothing else (proxy, web) can reach the database.
+  vault_db:
+    driver: bridge
+    internal: true
+  # The proxy, web app, api and worker. The api and worker need outbound internet
+  # here to reach cloud LLM providers. Only the proxy publishes ports.
+  vault_app:
     driver: bridge
 
 volumes:

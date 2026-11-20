@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 import pytest
 
-os.environ["DATABASE_URL"] = "sqlite:///./test_agent_eval.db"
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "sqlite:///./test_agent_eval.db")
 os.environ["MASTER_KEY"] = "test-master-secret-key-for-agent-eval"
 
 from app.database import Base, SessionLocal, engine  # noqa: E402

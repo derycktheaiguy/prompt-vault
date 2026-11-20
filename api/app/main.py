@@ -3,7 +3,8 @@ from typing import Any
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal
+from app.migrations import upgrade_database
 from app.routes import agent, auth, prompts, providers
 from app.security import get_master_key_bytes
 from app.services.seed import seed_database
@@ -13,7 +14,7 @@ from app.services.seed import seed_database
 async def lifespan(app: FastAPI):
     # Fail at startup, not on the first encrypt, if the master key is unavailable.
     get_master_key_bytes()
-    Base.metadata.create_all(bind=engine)
+    upgrade_database()
     db = SessionLocal()
     try:
         seed_database(db)

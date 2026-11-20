@@ -95,6 +95,21 @@ def decrypt_secret(ciphertext_b64: Optional[str]) -> str:
     return pt.decode("utf-8")
 
 
+def encrypt_bytes(plaintext: bytes, associated_data: Optional[bytes] = None) -> bytes:
+    """Encrypts raw bytes with AES-256-GCM. Returns nonce (12 bytes) + ciphertext + tag."""
+    aesgcm = AESGCM(get_master_key_bytes())
+    nonce = secrets.token_bytes(12)
+    return nonce + aesgcm.encrypt(nonce, plaintext, associated_data)
+
+
+def decrypt_bytes(payload: bytes, associated_data: Optional[bytes] = None) -> bytes:
+    """Decrypts bytes produced by encrypt_bytes. Raises if the data or key is wrong."""
+    if len(payload) < 12 + 16:
+        raise ValueError("Encrypted payload is too short to be valid.")
+    aesgcm = AESGCM(get_master_key_bytes())
+    return aesgcm.decrypt(payload[:12], payload[12:], associated_data)
+
+
 def mask_api_key(api_key: Optional[str]) -> Optional[str]:
     """Masks an API key so the frontend only ever sees e.g. sk-...a1b2."""
     if not api_key:

@@ -5,10 +5,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func
 from sqlalchemy.orm import Session
+from app.config import settings
 from app.database import get_db
 from app.models import LLMCall, ModelAssignment, Provider, ProviderPolicy, Setting, User
 from app.security import encrypt_secret, mask_api_key
 from app.security.deps import get_current_user, log_audit, require_admin
+from app.security.ratelimit import limit_agent_calls
 from app.services.policy import POLICY_PRESETS, is_local_only_mode_enabled, is_provider_allowed
 from app.services.providers import build_adapter
 from app.services.providers.presets import PROVIDER_PRESETS
@@ -28,7 +30,8 @@ class ProviderCreate(BaseModel):
     is_local: bool = False
     timeout_seconds: int = Field(30, ge=2, le=300)
     max_retries: int = Field(2, ge=0, le=5)
-    daily_cap_usd: float = Field(10.0, ge=0.0)
+    # None means use DEFAULT_DAILY_SPEND_CAP_USD from the environment.
+    daily_cap_usd: Optional[float] = Field(None, ge=0.0)
 
 
 class ProviderUpdate(BaseModel):
@@ -149,7 +152,9 @@ def create_provider(
         is_local=payload.is_local,
         timeout_seconds=payload.timeout_seconds,
         max_retries=payload.max_retries,
-        daily_cap_usd=payload.daily_cap_usd,
+        daily_cap_usd=(
+            payload.daily_cap_usd if payload.daily_cap_usd is not None else settings.default_daily_spend_cap_usd
+        ),
     )
     db.add(prov)
     db.commit()
@@ -222,7 +227,7 @@ def delete_provider(
     return {"ok": True}
 
 
-@router.post("/providers/{provider_id}/test")
+@router.post("/providers/{provider_id}/test", dependencies=[Depends(limit_agent_calls)])
 async def test_provider_connection(
     provider_id: str,
     admin: User = Depends(require_admin),
@@ -251,7 +256,7 @@ async def test_provider_connection(
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
 
 
-@router.get("/providers/{provider_id}/models")
+@router.get("/providers/{provider_id}/models", dependencies=[Depends(limit_agent_calls)])
 async def list_provider_models_live(
     provider_id: str,
     user: User = Depends(get_current_user),

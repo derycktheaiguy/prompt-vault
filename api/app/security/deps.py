@@ -11,6 +11,54 @@ from app.security import hash_token
 
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 
+# Personal Access Token scopes (route templates, as FastAPI matched them).
+#   copy-only: browse the library and copy prompts. Nothing else.
+#   read:      every GET, plus copy, render, lint and export. No changes.
+#   write:     everything the user's role allows, except session-only actions.
+# A token holding several scopes gets the union. Admin-only and account-security
+# actions never accept a token at all (see require_admin, require_session_user).
+COPY_ROUTES = {
+    ("POST", "/api/prompts/{prompt_id}/copy"),
+    ("POST", "/api/chains/{chain_id}/copy"),
+}
+COPY_ONLY_READ_ROUTES = {
+    "/api/auth/me",
+    "/api/prompts",
+    "/api/prompts/{prompt_id}",
+    "/api/favorites",
+    "/api/categories",
+    "/api/tags",
+    "/api/chains",
+    "/api/presets",
+    "/api/profiles",
+}
+READ_SCOPE_POST_ROUTES = {
+    ("POST", "/api/export"),
+    ("POST", "/api/profiles/render"),
+    ("POST", "/api/linter/check"),
+}
+
+
+def _route_template(request: Request) -> str:
+    route = request.scope.get("route")
+    return getattr(route, "path", request.url.path)
+
+
+def pat_allows(scopes: list[str], method: str, route: str) -> bool:
+    method = method.upper()
+    if method == "HEAD":
+        method = "GET"
+    granted = set(scopes)
+    if "write" in granted:
+        return True
+    if (method, route) in COPY_ROUTES:
+        return bool(granted & {"read", "copy-only"})
+    if "read" in granted:
+        return method in SAFE_METHODS or (method, route) in READ_SCOPE_POST_ROUTES
+    if "copy-only" in granted:
+        return method == "GET" and route in COPY_ONLY_READ_ROUTES
+    return False
+
 
 def log_audit(
     db: Session,
@@ -54,10 +102,16 @@ def get_current_user(
             exp = pat.expires_at if pat.expires_at.tzinfo else pat.expires_at.replace(tzinfo=timezone.utc)
             if exp < now:
                 raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="API token expired")
+        scopes = list(pat.scopes or [])
+        if not pat_allows(scopes, request.method, _route_template(request)):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"This API token's scopes ({', '.join(scopes) or 'none'}) do not allow this request",
+            )
         pat.last_used_at = now
         db.commit()
         request.state.auth_method = "pat"
-        request.state.pat_scopes = pat.scopes or []
+        request.state.pat_scopes = scopes
         user = db.query(User).filter(User.id == pat.user_id).first()
         if not user:
             raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
@@ -118,10 +172,17 @@ def require_editor(request: Request, user: User = Depends(get_current_user)) -> 
 
 
 def require_admin(request: Request, user: User = Depends(get_current_user)) -> User:
-    if getattr(request.state, "auth_method", "") == "pat":
-        scopes = getattr(request.state, "pat_scopes", [])
-        if "write" not in scopes:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="PAT requires 'write' scope")
+    """
+    Providers, API keys, users, policies, settings and the audit log are managed
+    only from an interactive Admin login, never with an API token. A leaked token,
+    even a write token, cannot change provider keys or base URLs, add users, or
+    read the audit log.
+    """
+    if getattr(request.state, "auth_method", "") != "session":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin actions require an interactive login session, not an API token",
+        )
     if user.role != "Admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin role required")
     return user

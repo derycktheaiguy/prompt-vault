@@ -4,7 +4,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-os.environ["DATABASE_URL"] = "sqlite:///./test_promptvault.db"
+# CI sets TEST_DATABASE_URL to a throwaway Postgres. Never point it at real data:
+# these tests drop every table.
+os.environ["DATABASE_URL"] = os.environ.get("TEST_DATABASE_URL", "sqlite:///./test_promptvault.db")
 os.environ["MASTER_KEY"] = "test-master-secret-key-for-aes-256-gcm-verification"
 os.environ["SECURE_COOKIES"] = "false"
 
