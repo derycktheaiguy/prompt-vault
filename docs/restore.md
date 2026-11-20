@@ -49,7 +49,7 @@ A restore replaces every table in the database with the backup's contents. It ru
 
 ### Restoring onto a new machine
 
-1. Install Prompt Vault, copy your old `secrets/master.key` into `./secrets/`, and copy `.env`.
+1. Install Prompt Vault, copy your old `secrets/master.key` into `./secrets/` (then `chmod 640 secrets/master.key`), and copy `.env`. Check that `SECRETS_GID` in `.env` matches `id -g` on the new machine.
 2. Start only the database: `docker compose up -d db`.
 3. Copy the backup file into the volume: `docker compose run --rm --no-deps -v "$PWD/vault-backups:/import:ro" api cp /import/<file>.enc /backups/`.
 4. Follow steps 3 and 4 above.

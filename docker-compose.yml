@@ -55,6 +55,11 @@ services:
       DUPLICATE_SIMILARITY_THRESHOLD: ${DUPLICATE_SIMILARITY_THRESHOLD:-0.92}
       AGENT_RATE_LIMIT_PER_MINUTE: ${AGENT_RATE_LIMIT_PER_MINUTE:-20}
       LOGIN_RATE_LIMIT_PER_MINUTE: ${LOGIN_RATE_LIMIT_PER_MINUTE:-10}
+    # Compose mounts the key file with its host owner and mode, and ignores
+    # uid/mode on file secrets. Joining the key owner's group lets this
+    # non-root user read a 640 key without making it world-readable.
+    group_add:
+      - "${SECRETS_GID:-1000}"
     secrets:
       - master_key
     volumes:
@@ -104,6 +109,11 @@ services:
       BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-14}
       AUTO_FILE_CONFIDENCE_THRESHOLD: ${AUTO_FILE_CONFIDENCE_THRESHOLD:-0.85}
       DUPLICATE_SIMILARITY_THRESHOLD: ${DUPLICATE_SIMILARITY_THRESHOLD:-0.92}
+    # Compose mounts the key file with its host owner and mode, and ignores
+    # uid/mode on file secrets. Joining the key owner's group lets this
+    # non-root user read a 640 key without making it world-readable.
+    group_add:
+      - "${SECRETS_GID:-1000}"
     secrets:
       - master_key
     volumes:

@@ -10,7 +10,7 @@ RUN npm run build
 
 # Caddy rebuilt with patched Go dependencies; see proxy/Dockerfile for why.
 FROM caddy:2.11.9-builder-alpine@sha256:646fee578e680989ca5c7fd1ce6f1de574d19fd71ef2221810cc0510a9f40c86 AS caddy-build
-RUN xcaddy build v2.11.9 \
+RUN XCADDY_SETCAP=0 xcaddy build v2.11.9 \
     --replace golang.org/x/net=golang.org/x/net@v0.62.0 \
     --output /usr/bin/caddy
 
