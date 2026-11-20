@@ -245,3 +245,19 @@ def test_agent_endpoints_are_rate_limited_per_user(migrated_db, monkeypatch):
             assert r.status_code == 201, r.text
         blocked = client.post("/api/inbox/capture", json=body, headers=headers)
         assert blocked.status_code == 429
+
+
+@pytest.mark.skipif(hasattr(os, "geteuid") and os.geteuid() == 0, reason="root can read any file")
+def test_unreadable_master_key_explains_the_fix(monkeypatch, tmp_path):
+    from app import security
+
+    key = tmp_path / "master.key"
+    key.write_text("some-key", encoding="utf-8")
+    key.chmod(0o000)
+    monkeypatch.setattr(security.settings, "master_key_env", "")
+    monkeypatch.setattr(security.settings, "master_key_file", str(key))
+    try:
+        with pytest.raises(RuntimeError, match="SECRETS_GID"):
+            security.get_master_key_bytes()
+    finally:
+        key.chmod(0o600)

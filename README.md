@@ -59,9 +59,12 @@ Good prompts get lost in chat histories, notes apps, and bookmarks. Prompt Vault
    ```bash
    mkdir -p secrets && chmod 700 secrets
    openssl rand -base64 32 > secrets/master.key
-   chmod 600 secrets/master.key
+   chmod 640 secrets/master.key
    cp .env.example .env
+   echo "SECRETS_GID=$(id -g)" >> .env
    ```
+
+   The app's containers run as their own non-root user and read the key through your user's group, so the key is readable by you and the app, but not by other users. If you skip the `SECRETS_GID` line and your group ID isn't `1000`, the api stops at startup with a message saying how to fix it.
 
    The master key encrypts provider API keys, two-factor secrets, and backups. **Back it up somewhere safe.** If you lose it, that data cannot be recovered.
 
@@ -104,6 +107,7 @@ All settings live in `.env`. The ones you are most likely to change:
 | `DOMAIN` | `localhost` | Hostname the proxy issues its certificate for, such as your Tailscale machine name. |
 | `POSTGRES_PASSWORD`, `DATABASE_URL` | placeholder | Database credentials. Must match each other. |
 | `SECURE_COOKIES` | `true` | Send session cookies over HTTPS only. Leave on. |
+| `SECRETS_GID` | `1000` | Group that can read `secrets/master.key`. Set it to the output of `id -g`. |
 | `AGENT_RATE_LIMIT_PER_MINUTE` | `20` | AI requests per user per minute. |
 | `LOGIN_RATE_LIMIT_PER_MINUTE` | `10` | Sign-in attempts per IP address per minute. |
 | `LOGIN_MAX_ATTEMPTS` / `LOGIN_LOCKOUT_MINUTES` | `5` / `15` | Failed sign-ins before an account is locked, and for how long. |

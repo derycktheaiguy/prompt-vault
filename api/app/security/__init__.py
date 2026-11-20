@@ -39,7 +39,15 @@ def get_master_key_bytes() -> bytes:
 
     key_path = Path(settings.master_key_file)
     if key_path.exists():
-        raw = key_path.read_text(encoding="utf-8").strip()
+        try:
+            raw = key_path.read_text(encoding="utf-8").strip()
+        except PermissionError as exc:
+            raise RuntimeError(
+                f"Master key file {key_path} exists but this process (uid {os.getuid()}, "
+                f"groups {sorted(os.getgroups())}) cannot read it. On the host, run "
+                "`chmod 640 secrets/master.key` and set SECRETS_GID in .env to the "
+                "output of `id -g`, then `docker compose up -d`."
+            ) from exc
         if not raw:
             raise RuntimeError(
                 f"Master key file {key_path} is empty. Generate one with "
