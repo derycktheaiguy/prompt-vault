@@ -40,31 +40,35 @@ def get_master_key_bytes() -> bytes:
     key_path = Path(settings.master_key_file)
     if key_path.exists():
         raw = key_path.read_text(encoding="utf-8").strip()
-        if raw:
-            try:
-                decoded = base64.urlsafe_b64decode(raw.encode("utf-8"))
-                if len(decoded) == 32:
-                    return decoded
-            except Exception:
-                pass
-            return hashlib.sha256(raw.encode("utf-8")).digest()
+        if not raw:
+            raise RuntimeError(
+                f"Master key file {key_path} is empty. Generate one with "
+                "`openssl rand -base64 32 > secrets/master.key`."
+            )
+        try:
+            decoded = base64.urlsafe_b64decode(raw.encode("utf-8"))
+            if len(decoded) == 32:
+                return decoded
+        except Exception:
+            pass
+        return hashlib.sha256(raw.encode("utf-8")).digest()
 
-    # First-run setup wizard fallback: generate 32-byte key if writable
+    # Local development only: create a persistent key next to the project.
+    # Never fall back to a throwaway key, because anything encrypted with it
+    # (provider API keys, TOTP secrets) would become unreadable after a restart.
     key_bytes = secrets.token_bytes(32)
     encoded = base64.urlsafe_b64encode(key_bytes).decode("utf-8")
     try:
         key_path.parent.mkdir(parents=True, exist_ok=True)
         key_path.write_text(encoded, encoding="utf-8")
         os.chmod(key_path, 0o600)
-        return key_bytes
-    except OSError:
-        # In read-only container before wizard or test env without file
-        fallback_path = Path("/tmp/pv_ephemeral_master.key")
-        if fallback_path.exists():
-            return base64.urlsafe_b64decode(fallback_path.read_text(encoding="utf-8").strip())
-        fallback_path.write_text(encoded, encoding="utf-8")
-        os.chmod(fallback_path, 0o600)
-        return key_bytes
+    except OSError as exc:
+        raise RuntimeError(
+            f"Master key file {key_path} is missing and cannot be created. "
+            "Create secrets/master.key with `openssl rand -base64 32 > secrets/master.key` "
+            "before starting Prompt Vault."
+        ) from exc
+    return key_bytes
 
 
 def encrypt_secret(plaintext: str) -> str:

@@ -403,3 +403,30 @@ def test_failed_totp_codes_lock_the_account():
         assert codes[:4] == [401] * 4
         locked = client.post("/api/auth/login", json={**creds, "totp_code": "000000"})
         assert locked.status_code == 429
+
+
+def test_missing_unwritable_master_key_fails_loudly(monkeypatch, tmp_path):
+    from app import security
+    from app.config import settings as cfg
+
+    locked_dir = tmp_path / "ro"
+    locked_dir.mkdir()
+    locked_dir.chmod(0o500)
+    monkeypatch.setattr(cfg, "master_key_env", "")
+    monkeypatch.setattr(cfg, "master_key_file", str(locked_dir / "sub" / "master.key"))
+    try:
+        with pytest.raises(RuntimeError, match="missing and cannot be created"):
+            security.get_master_key_bytes()
+    finally:
+        locked_dir.chmod(0o700)
+
+
+def test_master_key_file_is_created_once_and_reused(monkeypatch, tmp_path):
+    from app import security
+    from app.config import settings as cfg
+
+    monkeypatch.setattr(cfg, "master_key_env", "")
+    monkeypatch.setattr(cfg, "master_key_file", str(tmp_path / "master.key"))
+    first = security.get_master_key_bytes()
+    assert security.get_master_key_bytes() == first
+    assert oct((tmp_path / "master.key").stat().st_mode & 0o777) == "0o600"

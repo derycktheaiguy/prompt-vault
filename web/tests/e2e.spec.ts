@@ -1,12 +1,10 @@
 import { test, expect } from "@playwright/test";
 
-const BASE_URL = process.env.PV_E2E_URL || "https://localhost:8443";
-
 test.describe("Prompt Vault End-to-End Flow (Section 12)", () => {
   test("Setup Wizard, Create, Fill & Copy, Copy for Claude, Alt+1, Quick Form Builder, Theme Toggle", async ({
     page,
   }) => {
-    await page.goto(BASE_URL);
+    await page.goto("/");
 
     // 1. First-Run Setup Wizard (if fresh install)
     const setupHeading = page.getByText("First-Run Setup Wizard");

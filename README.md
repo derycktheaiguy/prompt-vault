@@ -101,6 +101,14 @@ npm install
 npm run build
 ```
 
+Run the end-to-end browser test. By default it starts the API on a throwaway SQLite database and the Vite dev server for you. Set `PV_E2E_URL=https://localhost:8443` to test a running Docker stack instead.
+
+```bash
+cd web
+npx playwright install chromium
+PV_E2E_PYTHON=../api/.venv/bin/python npm run test:e2e
+```
+
 ## Documentation
 
 - [Architecture decisions](docs/decisions.md)

@@ -39,3 +39,5 @@ Thumbs.db
 
 # Local design references (not for the repo)
 /Pasted image.png
+web/test-results/
+web/playwright-report/
