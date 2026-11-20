@@ -1,0 +1,36 @@
+# Environment Secrets & Local Config
+.env
+.env.*
+!.env.example
+secrets/
+*.key
+*.pem
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Node / Frontend
+node_modules/
+web/dist/
+web/.vite/
+extension/dist/
+
+# Backups & Exports
+backups/
+exports/
+tmp/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+*.swp

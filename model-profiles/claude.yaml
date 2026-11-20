@@ -1,0 +1,67 @@
+id: claude
+vendor: Anthropic
+applies_to:
+  - "claude-*"
+  - "anthropic/claude-*"
+version: "1.0.0"
+last_verified: "2026-11-15"
+sources:
+  - title: "Anthropic Prompt Engineering Documentation - Use XML tags"
+    url: "https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/use-xml-tags"
+  - title: "Anthropic Prompt Engineering Documentation - Be clear and direct"
+    url: "https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/be-clear-and-direct"
+  - title: "Anthropic API Pricing"
+    url: "https://www.anthropic.com/pricing#api"
+structure:
+  style: xml
+  example_wrapper:
+    outer_tag: examples
+    inner_tag: example
+  sections:
+    Role:
+      format: xml
+      tag_or_heading: role
+    Context:
+      format: xml
+      tag_or_heading: context
+    Task:
+      format: xml
+      tag_or_heading: instructions
+    Inputs:
+      format: xml
+      tag_or_heading: input_data
+    Constraints:
+      format: xml
+      tag_or_heading: constraints
+    Output:
+      format: xml
+      tag_or_heading: output_format
+rules:
+  - id: claude-xml-tags
+    severity: info
+    check_type: require_xml_tags
+    message: "Claude performs best when distinct prompt sections and inputs are wrapped in descriptive XML tags such as <context>, <instructions>, and <input_data>."
+    source: "https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/use-xml-tags"
+switches: []
+settings_notes:
+  - parameter: "thinking / extended thinking"
+    note: "Extended thinking token budget is an API setting (`thinking.budget_tokens`) or a toggle in the Claude UI, not a prompt text switch."
+    source: "https://docs.anthropic.com/en/docs/build-with-claude/extended-thinking"
+  - parameter: "temperature"
+    note: "Temperature (0.0 to 1.0) is configured at the API level and cannot be set inside a chat prompt."
+    source: "https://docs.anthropic.com/en/api/messages"
+pricing:
+  last_verified: "2026-11-15"
+  models:
+    - model: "claude-sonnet-4-5"
+      input_per_1m_usd: 3.00
+      output_per_1m_usd: 15.00
+    - model: "claude-opus-4-1"
+      input_per_1m_usd: 15.00
+      output_per_1m_usd: 75.00
+    - model: "claude-haiku-3-5"
+      input_per_1m_usd: 0.80
+      output_per_1m_usd: 4.00
+community_tips:
+  - tip: "Place long reference documents inside <context> tags at the very top of the prompt above <instructions> for improved recall."
+    label: "Community tip, unverified"

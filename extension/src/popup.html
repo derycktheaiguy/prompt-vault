@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Prompt Vault</title>
+    <style>
+      body {
+        width: 340px;
+        margin: 0;
+        padding: 12px;
+        font-family: system-ui, sans-serif;
+        background: #141416;
+        color: #f4f4f5;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 7px;
+        margin-bottom: 8px;
+        background: #27272a;
+        border: 1px solid #3f3f46;
+        color: #fff;
+        border-radius: 6px;
+        font-size: 12px;
+      }
+      button {
+        padding: 6px 10px;
+        background: #d97706;
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-weight: 700;
+        font-size: 11px;
+      }
+      .item {
+        padding: 8px;
+        border-bottom: 1px solid #27272a;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <h3 style="margin: 0 0 8px 0; color: #f59e0b">Prompt Vault</h3>
+    <input id="search" type="text" placeholder="Search Favorites & Library..." />
+    <div id="results"></div>
+    <hr style="border-color: #27272a; margin: 10px 0" />
+    <details>
+      <summary style="font-size: 11px; color: #a1a1aa; cursor: pointer">
+        Connection Settings (PAT)
+      </summary>
+      <div style="margin-top: 8px">
+        <input id="vaultUrl" type="text" placeholder="https://localhost:8443" />
+        <input id="vaultToken" type="password" placeholder="pv_pat_..." />
+        <button id="saveCfg">Save Token</button>
+      </div>
+    </details>
+    <script src="popup.js"></script>
+  </body>
+</html>

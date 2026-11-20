@@ -1,0 +1,112 @@
+from datetime import datetime, timezone
+from typing import Optional
+from fastapi import Depends, HTTPException, Request, status
+from sqlalchemy.orm import Session
+from app.config import settings
+from app.database import get_db
+from app.models import ApiToken, AuditLog, User, UserSession
+from app.security import hash_token
+
+
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+
+
+def log_audit(
+    db: Session,
+    actor: str,
+    action: str,
+    target: Optional[str] = None,
+    details: Optional[dict] = None,
+    ip: Optional[str] = None,
+    owner_id: Optional[str] = None,
+) -> None:
+    entry = AuditLog(
+        owner_id=owner_id,
+        actor=actor,
+        action=action,
+        target=target,
+        details=details or {},
+        ip=ip,
+    )
+    db.add(entry)
+    db.commit()
+
+
+def get_current_user(
+    request: Request,
+    db: Session = Depends(get_db),
+) -> User:
+    """
+    Authenticates either via:
+    1. Personal Access Token (`Authorization: Bearer pv_pat_...`)
+    2. Session Cookie (`pv_session`) + CSRF verification on state-changing requests.
+    """
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        raw_pat = auth_header.removeprefix("Bearer ").strip()
+        th = hash_token(raw_pat)
+        pat = db.query(ApiToken).filter(ApiToken.token_hash == th, ApiToken.revoked.is_(False)).first()
+        if not pat:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or revoked API token")
+        now = datetime.now(timezone.utc)
+        if pat.expires_at:
+            exp = pat.expires_at if pat.expires_at.tzinfo else pat.expires_at.replace(tzinfo=timezone.utc)
+            if exp < now:
+                raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="API token expired")
+        pat.last_used_at = now
+        db.commit()
+        request.state.auth_method = "pat"
+        request.state.pat_scopes = pat.scopes or []
+        user = db.query(User).filter(User.id == pat.user_id).first()
+        if not user:
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+        return user
+
+    raw_cookie = request.cookies.get(settings.session_cookie_name)
+    if not raw_cookie:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Not authenticated")
+
+    th = hash_token(raw_cookie)
+    session = db.query(UserSession).filter(UserSession.token_hash == th).first()
+    if not session:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid session")
+
+    now = datetime.now(timezone.utc)
+    exp = session.expires_at if session.expires_at.tzinfo else session.expires_at.replace(tzinfo=timezone.utc)
+    if exp < now:
+        db.delete(session)
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session expired")
+
+    # Enforce CSRF on state-changing requests using cookie auth
+    if request.method not in SAFE_METHODS:
+        csrf_header = request.headers.get("X-CSRF-Token", "")
+        if not csrf_header or csrf_header != session.csrf_token:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="CSRF token missing or invalid")
+
+    request.state.auth_method = "session"
+    request.state.session_obj = session
+    user = db.query(User).filter(User.id == session.owner_id).first()
+    if not user:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    return user
+
+
+def require_editor(request: Request, user: User = Depends(get_current_user)) -> User:
+    if getattr(request.state, "auth_method", "") == "pat":
+        scopes = getattr(request.state, "pat_scopes", [])
+        if "write" not in scopes:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="PAT requires 'write' scope")
+    if user.role not in {"Admin", "Editor"}:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Editor or Admin role required")
+    return user
+
+
+def require_admin(request: Request, user: User = Depends(get_current_user)) -> User:
+    if getattr(request.state, "auth_method", "") == "pat":
+        scopes = getattr(request.state, "pat_scopes", [])
+        if "write" not in scopes:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="PAT requires 'write' scope")
+    if user.role != "Admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin role required")
+    return user

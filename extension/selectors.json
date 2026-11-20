@@ -1,0 +1,34 @@
+{
+  "version": "2026-11-20",
+  "platforms": {
+    "chatgpt.com": {
+      "profile_id": "chatgpt",
+      "selectors": [
+        "#prompt-textarea",
+        "div[contenteditable='true'][id='prompt-textarea']",
+        "textarea[data-id='root']"
+      ]
+    },
+    "chat.openai.com": {
+      "profile_id": "chatgpt",
+      "selectors": [
+        "#prompt-textarea",
+        "div[contenteditable='true']"
+      ]
+    },
+    "claude.ai": {
+      "profile_id": "claude",
+      "selectors": [
+        "div.ProseMirror[contenteditable='true']",
+        "fieldset div[contenteditable='true']"
+      ]
+    },
+    "gemini.google.com": {
+      "profile_id": "gemini",
+      "selectors": [
+        "rich-textarea div.ql-editor[contenteditable='true']",
+        "div[contenteditable='true'][role='textbox']"
+      ]
+    }
+  }
+}

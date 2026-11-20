@@ -1,0 +1,72 @@
+id: chatgpt
+vendor: OpenAI
+applies_to:
+  - "gpt-*"
+  - "o1-*"
+  - "o3-*"
+  - "o4-*"
+  - "openai/*"
+version: "1.0.0"
+last_verified: "2026-11-15"
+sources:
+  - title: "OpenAI Platform Docs - Text Generation & Prompt Engineering Guide"
+    url: "https://platform.openai.com/docs/guides/text"
+  - title: "OpenAI Cookbook - GPT-4.1 & Reasoning Prompting Guide"
+    url: "https://cookbook.openai.com/examples/gpt4-1_prompting_guide"
+  - title: "OpenAI API Pricing"
+    url: "https://openai.com/api/pricing/"
+structure:
+  style: mixed
+  example_wrapper:
+    outer_tag: examples
+    inner_tag: example
+  sections:
+    Role:
+      format: markdown
+      tag_or_heading: "# Role and Objective"
+    Context:
+      format: xml
+      tag_or_heading: context
+    Task:
+      format: markdown
+      tag_or_heading: "# Instructions"
+    Inputs:
+      format: xml
+      tag_or_heading: input_data
+    Constraints:
+      format: markdown
+      tag_or_heading: "# Rules and Constraints"
+    Output:
+      format: markdown
+      tag_or_heading: "# Output Format"
+rules:
+  - id: chatgpt-markdown-headings
+    severity: info
+    check_type: require_markdown_headings
+    message: "ChatGPT models follow structured Markdown headings (# Role and Objective, # Instructions, # Output Format) for high-level organization."
+    source: "https://platform.openai.com/docs/guides/text"
+  - id: chatgpt-xml-context
+    severity: info
+    check_type: context_in_xml
+    message: "OpenAI recommends wrapping pasted reference data or context blocks inside XML delimiters (<context>...</context>) while keeping instructions under Markdown headings."
+    source: "https://cookbook.openai.com/examples/gpt4-1_prompting_guide"
+switches: []
+settings_notes:
+  - parameter: "reasoning_effort"
+    note: "Reasoning effort (`low`, `medium`, `high`) is an API parameter on reasoning models or selected in the ChatGPT model selector."
+    source: "https://platform.openai.com/docs/guides/reasoning"
+pricing:
+  last_verified: "2026-11-15"
+  models:
+    - model: "gpt-4.1"
+      input_per_1m_usd: 2.00
+      output_per_1m_usd: 8.00
+    - model: "gpt-4.1-mini"
+      input_per_1m_usd: 0.40
+      output_per_1m_usd: 1.60
+    - model: "o3"
+      input_per_1m_usd: 10.00
+      output_per_1m_usd: 40.00
+community_tips:
+  - tip: "Reiterate critical output constraints right at the bottom of the prompt after large <input_data> blocks."
+    label: "Community tip, unverified"
