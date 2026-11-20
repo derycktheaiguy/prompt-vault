@@ -24,6 +24,7 @@ from app.models import (
     VariablePreset,
 )
 from app.security.deps import get_current_user, log_audit, require_editor
+from app.security.ratelimit import limit_agent_calls
 from app.services.export import generate_export_payload
 from app.services.librarian import (
     auto_file_prompt,
@@ -979,7 +980,7 @@ def copy_chain(
 
 # -------------------- Inbox Quick-Capture, Bulk Import & Export Picker --------------------
 
-@router.post("/inbox/capture", status_code=status.HTTP_201_CREATED)
+@router.post("/inbox/capture", status_code=status.HTTP_201_CREATED, dependencies=[Depends(limit_agent_calls)])
 async def quick_capture_inbox(
     payload: QuickCaptureRequest,
     user: User = Depends(require_editor),

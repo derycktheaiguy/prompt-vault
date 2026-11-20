@@ -1,0 +1,9 @@
+# Keep the runtime image to application code only.
+tests/
+requirements-dev.in
+requirements-dev.txt
+.pytest_cache/
+__pycache__/
+*.py[cod]
+*.db
+.venv/

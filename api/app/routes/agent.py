@@ -15,6 +15,7 @@ from app.models import (
 )
 from app.routes.prompts import _serialize_prompt, _sync_prompt_tags_and_vars
 from app.security.deps import get_current_user, require_editor
+from app.security.ratelimit import limit_agent_calls
 from app.services.arena import record_arena_winner, run_arena_comparison
 from app.services.clarity import build_prompt_from_structured_form, score_structured_form
 from app.services.librarian import (
@@ -102,7 +103,7 @@ class ArenaVoteRequest(BaseModel):
 
 # -------------------- Librarian Mode A: Auto-File --------------------
 
-@router.post("/librarian/auto-file/{prompt_id}")
+@router.post("/librarian/auto-file/{prompt_id}", dependencies=[Depends(limit_agent_calls)])
 async def trigger_auto_file(
     prompt_id: str,
     user: User = Depends(require_editor),
@@ -487,7 +488,7 @@ def check_linter_and_scrubber(
 
 # -------------------- Model Arena (Section 6.10) --------------------
 
-@router.post("/arena/run")
+@router.post("/arena/run", dependencies=[Depends(limit_agent_calls)])
 async def run_arena(
     payload: ArenaRunRequest,
     user: User = Depends(require_editor),

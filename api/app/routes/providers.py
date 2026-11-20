@@ -9,6 +9,7 @@ from app.database import get_db
 from app.models import LLMCall, ModelAssignment, Provider, ProviderPolicy, Setting, User
 from app.security import encrypt_secret, mask_api_key
 from app.security.deps import get_current_user, log_audit, require_admin
+from app.security.ratelimit import limit_agent_calls
 from app.services.policy import POLICY_PRESETS, is_local_only_mode_enabled, is_provider_allowed
 from app.services.providers import build_adapter
 from app.services.providers.presets import PROVIDER_PRESETS
@@ -222,7 +223,7 @@ def delete_provider(
     return {"ok": True}
 
 
-@router.post("/providers/{provider_id}/test")
+@router.post("/providers/{provider_id}/test", dependencies=[Depends(limit_agent_calls)])
 async def test_provider_connection(
     provider_id: str,
     admin: User = Depends(require_admin),
@@ -251,7 +252,7 @@ async def test_provider_connection(
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
 
 
-@router.get("/providers/{provider_id}/models")
+@router.get("/providers/{provider_id}/models", dependencies=[Depends(limit_agent_calls)])
 async def list_provider_models_live(
     provider_id: str,
     user: User = Depends(get_current_user),

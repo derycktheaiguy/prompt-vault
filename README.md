@@ -37,10 +37,11 @@ Good prompts get lost in chat histories, notes apps, and bookmarks. Prompt Vault
 - Argon2id password hashing, optional TOTP two-factor, and account lockout after repeated failures.
 - HttpOnly, SameSite=Strict session cookies with CSRF protection on every state-changing request.
 - Provider API keys encrypted at rest with AES-256-GCM. The browser only ever sees a masked key.
-- Scoped, expiring, revocable personal access tokens.
+- Scoped, expiring, revocable personal access tokens. `copy-only` can browse and copy prompts. `read` can also read everything and export. `write` can edit. No token can manage providers, keys, users, policies, settings or the audit log: those need an Admin login in the browser.
+- Rate limits per user on AI calls and per IP on sign-in.
 - Role-based access: Viewer, Editor, and Admin.
 - Imported prompt bodies are sanitized with DOMPurify before rendering.
-- Only the Caddy proxy publishes a port, bound to localhost by default. Containers run as non-root with all capabilities dropped.
+- Only the Caddy proxy publishes a port, bound to localhost by default. Every app container, the proxy included, runs as non-root with all capabilities dropped and a read-only root filesystem. PostgreSQL sits on an internal-only Docker network with no internet access.
 
 To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
@@ -67,7 +68,25 @@ To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 4. Open <https://localhost:8443>. The setup wizard asks you to create the first Admin account.
 
+5. Optional: stop the browser's certificate warning by trusting the proxy's local certificate authority. Export it, then import `caddy-root.crt` into your browser or operating system trust store as a trusted root:
+
+   ```bash
+   docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./caddy-root.crt
+   ```
+
 To include a local Ollama container, run `docker compose --profile ollama up -d`.
+
+### Upgrading from an earlier build
+
+- **Proxy volumes.** The proxy now runs as a non-root user. Volumes created by an earlier build belong to root, so Caddy cannot write to them. Remove them once; Caddy creates a new local certificate authority, which you need to trust again (step 5):
+
+  ```bash
+  docker compose down
+  docker volume ls -q | grep -E '_caddy_(data|config)$' | xargs -r docker volume rm
+  docker compose up -d --build
+  ```
+
+- **API tokens.** Scopes are now enforced. The CLI's `vault add` and `vault fav` need a `write` token, and `vault export` needs `read`. Search and copy work with any scope.
 
 ## Project layout
 
@@ -89,9 +108,11 @@ Run the API test suite:
 ```bash
 cd api
 python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-pytest
+pip install --require-hashes -r requirements.txt -r requirements-dev.txt
+python -m pytest
 ```
+
+CI (`.github/workflows/ci.yml`) runs the same suite against PostgreSQL 16 on every push, along with the web build, `pip-audit`, `npm audit`, and Trivy image scans. Tagged releases (`v1.2.3`) publish signed images with SBOMs (`.github/workflows/release.yml`).
 
 Build the web app:
 

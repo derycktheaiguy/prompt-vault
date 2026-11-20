@@ -19,6 +19,7 @@ from app.security import (
     verify_totp_code,
 )
 from app.security.deps import get_current_user, log_audit, require_admin, require_session_user
+from app.security.ratelimit import limit_login_attempts
 from app.services.seed import seed_database
 
 
@@ -91,7 +92,7 @@ def auth_status(db: Session = Depends(get_db)) -> dict[str, Any]:
     }
 
 
-@router.post("/setup")
+@router.post("/setup", dependencies=[Depends(limit_login_attempts)])
 def first_run_setup(
     payload: SetupRequest,
     request: Request,
@@ -175,7 +176,7 @@ def first_run_setup(
     }
 
 
-@router.post("/login")
+@router.post("/login", dependencies=[Depends(limit_login_attempts)])
 def login(
     payload: LoginRequest,
     request: Request,

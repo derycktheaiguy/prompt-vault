@@ -26,6 +26,12 @@ class Settings(BaseSettings):
     duplicate_similarity_threshold: float = 0.92
 
     backup_retention_days: int = 14
+    backup_hour_utc: int = 3
+
+    # Per-user cap on endpoints that call an LLM provider, and per-IP cap on
+    # login and first-run setup. Counted in memory by the single api process.
+    agent_rate_limit_per_minute: int = 20
+    login_rate_limit_per_minute: int = 10
     backup_dir: str = os.getenv("BACKUP_DIR", "/tmp/pv_backups")
     export_dir: str = os.getenv("EXPORT_DIR", "/tmp/pv_exports")
     model_profiles_dir: str = os.getenv(
