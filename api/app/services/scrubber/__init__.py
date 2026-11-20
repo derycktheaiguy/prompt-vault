@@ -68,9 +68,8 @@ PATTERNS: list[tuple[str, str, re.Pattern[str]]] = [
         "street_address",
         "Street Address",
         re.compile(
-            r"\b\d{1,5}\s+[A-Z][a-zA-Z0-9\s.]{2,30}\s+"
-            r"(?:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr|Court|Ct|Way|Parkway|Pkwy)\b\.?",
-            re.IGNORECASE,
+            r"\b\d{1,5}\s+[A-Z][a-zA-Z0-9.]+(?:\s+[A-Z0-9][a-zA-Z0-9.]*){0,3}\s+"
+            r"(?i:Street|St|Avenue|Ave|Road|Rd|Boulevard|Blvd|Lane|Ln|Drive|Dr|Court|Ct|Way|Parkway|Pkwy)\b\.?",
         ),
     ),
 ]

@@ -100,6 +100,19 @@ export default function App() {
   const [newProvOrigin, setNewProvOrigin] = useState("LOCAL");
   const [newProvLocal, setNewProvLocal] = useState(true);
 
+  // Model Arena state
+  const [arenaPromptId, setArenaPromptId] = useState<string>("");
+  const [arenaSelectedModels, setArenaSelectedModels] = useState<
+    Array<{ provider_id: string; model_id: string }>
+  >([]);
+  const [arenaInputs, setArenaInputs] = useState<Record<string, string>>({});
+  const [arenaRun, setArenaRun] = useState<any | null>(null);
+  const [arenaRunning, setArenaRunning] = useState(false);
+
+  // Version History Diff Drawer state
+  const [versionDrawerOpen, setVersionDrawerOpen] = useState(false);
+  const [selectedVersionNum, setSelectedVersionNum] = useState<number | null>(null);
+
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 4000);
@@ -993,6 +1006,217 @@ export default function App() {
               </div>
             </div>
           </main>
+        ) : activeNav === "arena" ? (
+          <main className="flex-1 overflow-y-auto p-6 space-y-6 max-w-6xl">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-bold flex items-center gap-2">
+                  <Swords className="w-5 h-5 text-amber-500" />
+                  Model Arena (Side-by-Side Comparison)
+                </h2>
+                <p className="text-xs text-zinc-500">
+                  Run one prompt across 2 or 3 allowed models in parallel, compare latency/tokens/cost, and vote a winner to update &ldquo;Works best on&rdquo;.
+                </p>
+              </div>
+            </div>
+
+            <div className="p-5 rounded-xl border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider mb-1">
+                    1. Select Prompt
+                  </label>
+                  <select
+                    value={arenaPromptId || selectedPrompt?.id || ""}
+                    onChange={(e) => {
+                      setArenaPromptId(e.target.value);
+                      setArenaInputs({});
+                    }}
+                    className="w-full p-2.5 rounded bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs"
+                  >
+                    <option value="">Choose a prompt...</option>
+                    {prompts.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title} ({p.category_name})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider mb-1">
+                    2. Pick 2–3 Allowed Models ({arenaSelectedModels.length}/3 selected)
+                  </label>
+                  <div className="max-h-36 overflow-y-auto p-2 rounded bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 space-y-1.5 text-xs">
+                    {providers.filter((p) => p.allowed_by_policy).length === 0 ? (
+                      <div className="text-zinc-500">
+                        No allowed providers configured. Add and test a provider in Settings first.
+                      </div>
+                    ) : (
+                      providers
+                        .filter((p) => p.allowed_by_policy)
+                        .map((prov) =>
+                          (prov.cached_models || []).map((mId: string) => {
+                            const checked = arenaSelectedModels.some(
+                              (x) => x.provider_id === prov.id && x.model_id === mId
+                            );
+                            return (
+                              <label key={`${prov.id}:${mId}`} className="flex items-center gap-2 cursor-pointer">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      if (arenaSelectedModels.length >= 3) {
+                                        showToast("Select at most 3 models for Arena.");
+                                        return;
+                                      }
+                                      setArenaSelectedModels((prev) => [
+                                        ...prev,
+                                        { provider_id: prov.id, model_id: mId },
+                                      ]);
+                                    } else {
+                                      setArenaSelectedModels((prev) =>
+                                        prev.filter(
+                                          (x) => !(x.provider_id === prov.id && x.model_id === mId)
+                                        )
+                                      );
+                                    }
+                                  }}
+                                />
+                                <span className="font-mono">{mId}</span>
+                                <span className="text-zinc-400">({prov.name})</span>
+                              </label>
+                            );
+                          })
+                        )
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {(() => {
+                const targetP = prompts.find((p) => p.id === (arenaPromptId || selectedPrompt?.id));
+                if (!targetP || !targetP.variables?.length) return null;
+                return (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-zinc-200 dark:border-zinc-800">
+                    {targetP.variables.map((v: any) => (
+                      <div key={v.name}>
+                        <label className="block text-[11px] font-mono font-bold mb-1">
+                          [{v.label}]
+                        </label>
+                        <input
+                          type="text"
+                          value={arenaInputs[v.label] || ""}
+                          onChange={(e) =>
+                            setArenaInputs((prev) => ({ ...prev, [v.label]: e.target.value }))
+                          }
+                          placeholder={`Value for ${v.label}`}
+                          className="w-full p-2 rounded bg-zinc-50 dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs font-mono"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                );
+              })()}
+
+              <button
+                type="button"
+                disabled={arenaRunning || arenaSelectedModels.length === 0}
+                onClick={async () => {
+                  const targetId = arenaPromptId || selectedPrompt?.id;
+                  if (!targetId) {
+                    showToast("Please select a prompt first.");
+                    return;
+                  }
+                  setArenaRunning(true);
+                  try {
+                    const res = await apiFetch("/api/arena/run", {
+                      method: "POST",
+                      body: JSON.stringify({
+                        prompt_id: targetId,
+                        models: arenaSelectedModels,
+                        inputs: arenaInputs,
+                      }),
+                    });
+                    setArenaRun(res);
+                    showToast("Arena comparison complete!");
+                  } catch (e: any) {
+                    showToast(`Arena failed: ${e.message}`);
+                  } finally {
+                    setArenaRunning(false);
+                  }
+                }}
+                className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white text-xs font-bold"
+              >
+                {arenaRunning ? "Running Models in Parallel..." : "Run Arena Comparison"}
+              </button>
+            </div>
+
+            {arenaRun && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {(arenaRun.results || []).map((res: any) => (
+                  <div
+                    key={res.id}
+                    className={`p-4 rounded-xl border bg-white dark:bg-zinc-900 flex flex-col justify-between space-y-3 ${
+                      res.winner
+                        ? "border-amber-500 ring-2 ring-amber-500/30"
+                        : "border-zinc-300 dark:border-zinc-800"
+                    }`}
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="font-mono font-bold text-xs text-amber-500">
+                          {res.model_id}
+                        </span>
+                        {res.winner && (
+                          <span className="px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 text-[10px] font-bold">
+                            WINNER
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] font-mono text-zinc-400">
+                        {res.latency_ms}ms | {res.tokens_in} in / {res.tokens_out} out | $
+                        {res.cost_estimate}
+                      </div>
+                      <pre className="p-3 rounded bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs font-mono whitespace-pre-wrap max-h-72 overflow-y-auto">
+                        {res.output}
+                      </pre>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const updated = await apiFetch(`/api/arena/${arenaRun.id}/vote`, {
+                          method: "POST",
+                          body: JSON.stringify({
+                            winner_result_id: res.id,
+                            ratings: { [res.id]: 5 },
+                          }),
+                        });
+                        setArenaRun((prev: any) =>
+                          prev
+                            ? {
+                                ...prev,
+                                winner_model_id: updated.winner_model_id,
+                                results: prev.results.map((r: any) => ({
+                                  ...r,
+                                  winner: r.id === res.id,
+                                })),
+                              }
+                            : prev
+                        );
+                        loadPromptsList();
+                        showToast(`Voted ${res.model_id} as winner! Updated "Works best on".`);
+                      }}
+                      className="w-full py-1.5 rounded bg-zinc-200 dark:bg-zinc-800 hover:bg-amber-600 hover:text-white text-xs font-bold transition"
+                    >
+                      Pick Winner (5★)
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </main>
         ) : (
           <>
             {/* CENTER PANEL: Prompt List */}
@@ -1318,6 +1542,20 @@ export default function App() {
                         <button
                           type="button"
                           onClick={() => {
+                            setVersionDrawerOpen((v) => !v);
+                            const vers = selectedPrompt.versions || [];
+                            if (vers.length > 0 && selectedVersionNum === null) {
+                              setSelectedVersionNum(vers[0].version_number);
+                            }
+                          }}
+                          className="px-2.5 py-1 rounded border border-zinc-300 dark:border-zinc-700 text-xs flex items-center gap-1"
+                        >
+                          <History className="w-3.5 h-3.5" />
+                          History ({selectedPrompt.versions?.length || 1})
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
                             setEditId(selectedPrompt.id);
                             setEditTitle(selectedPrompt.title);
                             setEditBody(selectedPrompt.body);
@@ -1343,6 +1581,78 @@ export default function App() {
                       />
                     )}
                   </div>
+
+                  {/* Version History Side-by-Side Diff & One-Click Restore Drawer */}
+                  {versionDrawerOpen && selectedPrompt.versions && (
+                    <div className="p-4 rounded-xl bg-zinc-100 dark:bg-zinc-900 border border-amber-500/40 space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <History className="w-4 h-4 text-amber-500" />
+                          <span className="text-xs font-bold uppercase tracking-wider">
+                            Version History &amp; Side-by-Side Diff
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <select
+                            value={selectedVersionNum ?? ""}
+                            onChange={(e) => setSelectedVersionNum(Number(e.target.value))}
+                            className="p-1.5 rounded bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-700 text-xs font-mono"
+                          >
+                            {selectedPrompt.versions.map((ver: any) => (
+                              <option key={ver.id} value={ver.version_number}>
+                                v{ver.version_number} — {ver.change_note || "Edit"} ({ver.created_by})
+                              </option>
+                            ))}
+                          </select>
+                          {selectedVersionNum !== null && (
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const restored = await apiFetch(
+                                  `/api/prompts/${selectedPrompt.id}/restore-version/${selectedVersionNum}`,
+                                  { method: "POST" }
+                                );
+                                setSelectedPrompt(restored);
+                                setVersionDrawerOpen(false);
+                                loadPromptsList();
+                                showToast(`Restored version #${selectedVersionNum}!`);
+                              }}
+                              className="px-3 py-1.5 rounded bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold"
+                            >
+                              Restore v{selectedVersionNum}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+
+                      {(() => {
+                        const targetVer = selectedPrompt.versions.find(
+                          (v: any) => v.version_number === selectedVersionNum
+                        );
+                        if (!targetVer) return null;
+                        return (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                              <div className="text-[10px] font-mono uppercase text-zinc-400 mb-1">
+                                Selected Version (v{targetVer.version_number})
+                              </div>
+                              <pre className="p-3 rounded bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs font-mono whitespace-pre-wrap max-h-56 overflow-y-auto">
+                                {targetVer.body}
+                              </pre>
+                            </div>
+                            <div>
+                              <div className="text-[10px] font-mono uppercase text-amber-500 mb-1">
+                                Current Active Body
+                              </div>
+                              <pre className="p-3 rounded bg-white dark:bg-zinc-950 border border-zinc-300 dark:border-zinc-800 text-xs font-mono whitespace-pre-wrap max-h-56 overflow-y-auto">
+                                {selectedPrompt.body}
+                              </pre>
+                            </div>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  )}
 
                   {/* Token & Cost Preview (Section 6.11) */}
                   {selectedPrompt.cost_preview && (

@@ -2,7 +2,6 @@ services:
   db:
     image: pgvector/pgvector:pg16
     restart: unless-stopped
-    user: "70:70"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-promptvault}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-promptvault_dev_password}

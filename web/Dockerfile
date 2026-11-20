@@ -10,7 +10,10 @@ RUN npm run build
 
 FROM caddy:2.8-alpine
 
+RUN apk add --no-cache libcap && setcap -r /usr/bin/caddy
 RUN adduser -D -u 10001 vaultweb
+ENV XDG_DATA_HOME=/tmp \
+    XDG_CONFIG_HOME=/tmp
 COPY --from=builder /app/dist /srv
 COPY Caddyfile.web /etc/caddy/Caddyfile
 

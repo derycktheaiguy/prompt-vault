@@ -41,6 +41,7 @@ def reset_db():
     Base.metadata.create_all(bind=engine)
     yield
     Base.metadata.drop_all(bind=engine)
+    engine.dispose()
     db_file = Path("./test_promptvault.db")
     if db_file.exists():
         try:
@@ -246,7 +247,7 @@ def test_full_api_lifecycle_setup_chains_copy_policy_export():
         # 2. Run First-Run Setup Wizard
         setup_res = client.post(
             "/api/auth/setup",
-            json={"email": "owner@promptvault.local", "password": "SuperSecurePassword!2026"},
+            json={"email": "owner@example.com", "password": "SuperSecurePassword!2026"},
         )
         assert setup_res.status_code == 200
         csrf = setup_res.json()["csrf_token"]
