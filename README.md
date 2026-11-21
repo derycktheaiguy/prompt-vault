@@ -45,6 +45,8 @@ Good prompts get lost in chat histories, notes apps, and bookmarks. Prompt Vault
 
 ## Quick start
 
+A new vault starts with default categories and no sample prompts, chains, or variable presets. This does not delete any content from existing vaults.
+
 **You need:** Docker with the Compose plugin, Git, and OpenSSL.
 
 1. Get the code:

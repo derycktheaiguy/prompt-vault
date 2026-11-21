@@ -255,15 +255,21 @@ def test_full_api_lifecycle_setup_chains_copy_policy_export():
         csrf = setup_res.json()["csrf_token"]
         headers = {"X-CSRF-Token": csrf}
 
-        # 3. Verify 15 default categories and 2 Lego Brick 4-step chains were seeded
+        # 3. Setup creates the library structure, without adding sample content.
         cats = client.get("/api/categories").json()
         assert len(cats) == 15
-        chains = client.get("/api/chains").json()
-        assert len(chains) == 2
-        assert all(c["step_count"] == 4 for c in chains)
+        assert client.get("/api/prompts").json() == []
+        assert client.get("/api/chains").json() == []
+        assert client.get("/api/presets").json() == []
 
-        # 4. Copy a Lego Brick prompt rendered for Claude with Fill & Copy variables
-        first_step_prompt = chains[0]["steps"][0]["prompt"]
+        # 4. Create prompts to exercise copy, favorites, export, and re-import.
+        created = [client.post("/api/prompts", headers=headers, json=payload) for payload in (
+            {"title": "Trade research", "body": "## Role\nYou are a specialist in [TRADE_NICHE].\n\n## Context\nService area: [CITY_OR_SERVICE_AREA]."},
+            {"title": "Support email", "body": "Write a friendly apology email for a delayed delivery."},
+            {"title": "Lesson plan", "body": "Develop a hands-on quiz on basic fractions for students."},
+        )]
+        assert all(r.status_code == 201 for r in created)
+        first_step_prompt = created[0].json()
         assert len(first_step_prompt["variables"]) >= 2
 
         copy_res = client.post(

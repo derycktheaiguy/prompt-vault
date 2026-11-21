@@ -46,16 +46,20 @@ def vault():
             assert r.status_code == 201, r.text
             tokens[scope] = {"Authorization": f"Bearer {r.json()['token']}"}
 
-        prompts = client.get("/api/prompts").json()
-        chains = client.get("/api/chains").json()
-        assert prompts and chains, "seed data should include prompts and chains"
+        prompt = client.post("/api/prompts", headers=session_headers,
+                             json={"title": "Token test", "body": "Write a note for [AUDIENCE]."})
+        assert prompt.status_code == 201, prompt.text
+        prompt_id = prompt.json()["id"]
+        chain = client.post("/api/chains", headers=session_headers,
+                            json={"name": "Token test chain", "steps": [{"prompt_id": prompt_id, "step_number": 1}]})
+        assert chain.status_code == 201, chain.text
         yield {
             "anon": TestClient(app),
             "session": client,
             "session_headers": session_headers,
             "tokens": tokens,
-            "prompt_id": prompts[0]["id"],
-            "chain_id": chains[0]["id"],
+            "prompt_id": prompt_id,
+            "chain_id": chain.json()["id"],
         }
     Base.metadata.drop_all(bind=engine)
     with engine.begin() as conn:
