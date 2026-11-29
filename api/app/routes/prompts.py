@@ -909,6 +909,15 @@ def create_chain(
     user: User = Depends(require_editor),
     db: Session = Depends(get_db),
 ) -> dict[str, Any]:
+    if len(payload.steps) < 2:
+        raise HTTPException(status_code=400, detail="A chain needs at least 2 steps.")
+    prompt_ids = [st.prompt_id for st in payload.steps]
+    if len(set(prompt_ids)) != len(prompt_ids):
+        raise HTTPException(status_code=400, detail="A chain cannot repeat the same prompt.")
+    existing = db.query(Prompt.id).filter(Prompt.id.in_(prompt_ids)).all()
+    if len(existing) != len(set(prompt_ids)):
+        raise HTTPException(status_code=400, detail="Every chain step must reference an existing prompt.")
+
     ch = Chain(
         owner_id=user.id,
         name=payload.name.strip(),

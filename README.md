@@ -41,7 +41,7 @@ Good prompts get lost in chat histories, notes apps, and bookmarks. Prompt Vault
 - **Librarian agent.** Files inbox prompts with a category, tags, title, summary, detected variables, duplicate check, and a one-line reason for each suggestion.
 - **Any LLM provider.** OpenAI, OpenRouter, Ollama, LM Studio, NVIDIA NIM, DeepSeek, or any OpenAI-compatible endpoint. Provider policies include a Local Only Mode and a "US frontier only" preset.
 - **Chains and Arena.** Multi-step prompt chains, and a side-by-side Model Arena with token and cost previews.
-- **Works where you work.** Installable web app (PWA), a Manifest V3 browser extension, the `vault` CLI with a terminal UI, and a read-only MCP server for Claude Code and other MCP clients.
+- **Works where you work.** Installable web app (PWA, network-only; no offline mode), a Manifest V3 browser extension, the `vault` CLI with a terminal UI, and a read-only MCP server for Claude Code and other MCP clients.
 
 ## Quick start
 
@@ -265,7 +265,7 @@ npx playwright install chromium
 PV_E2E_PYTHON=../api/.venv/bin/python npm run test:e2e
 ```
 
-CI ([`ci.yml`](.github/workflows/ci.yml)) runs the backend suite against PostgreSQL 16, a migration drift check, the web build, `pip-audit`, `npm audit`, and Trivy image scans on every push and pull request. Pushing a version tag such as `v1.2.3` runs [`release.yml`](.github/workflows/release.yml), which publishes signed images with SBOMs to GitHub Container Registry.
+CI ([`ci.yml`](.github/workflows/ci.yml)) runs the backend suite against PostgreSQL 16, a migration drift check, the web build, Playwright E2E, `pip-audit`, `npm audit`, and Trivy image scans on every push and pull request. Pushing a version tag such as `v1.2.3` runs [`release.yml`](.github/workflows/release.yml), which publishes signed images with SBOMs to GitHub Container Registry.
 
 ## Documentation
 

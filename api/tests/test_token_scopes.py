@@ -50,8 +50,15 @@ def vault():
                              json={"title": "Token test", "body": "Write a note for [AUDIENCE]."})
         assert prompt.status_code == 201, prompt.text
         prompt_id = prompt.json()["id"]
+        prompt2 = client.post("/api/prompts", headers=session_headers,
+                              json={"title": "Token test 2", "body": "Turn the note into a checklist."})
+        assert prompt2.status_code == 201, prompt2.text
+        prompt2_id = prompt2.json()["id"]
         chain = client.post("/api/chains", headers=session_headers,
-                            json={"name": "Token test chain", "steps": [{"prompt_id": prompt_id, "step_number": 1}]})
+                            json={"name": "Token test chain", "steps": [
+                                {"prompt_id": prompt_id, "step_number": 1},
+                                {"prompt_id": prompt2_id, "step_number": 2},
+                            ]})
         assert chain.status_code == 201, chain.text
         yield {
             "anon": TestClient(app),

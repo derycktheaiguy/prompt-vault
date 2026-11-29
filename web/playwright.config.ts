@@ -14,6 +14,7 @@ const apiPort = process.env.PV_E2E_API_PORT || "8765";
 export default defineConfig({
   testDir: "./tests",
   timeout: 60_000,
+  workers: 1,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? "github" : "list",
   use: {

@@ -41,3 +41,7 @@ Thumbs.db
 /Pasted image.png
 web/test-results/
 web/playwright-report/
+
+# Local verification scripts (never commit credentials)
+web/*.local.mjs
+web/playwright.tmp.config.ts

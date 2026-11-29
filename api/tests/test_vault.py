@@ -311,12 +311,14 @@ def test_full_api_lifecycle_setup_chains_copy_policy_export():
                 "name": "DeepSeek Cloud",
                 "type": "openai_compatible",
                 "base_url": "https://api.deepseek.com/v1",
+                # quality-gate-ignore: SEC-004 fake fixture; the test asserts this key is never returned
                 "api_key": "sk-deepseek-secret-key-9999",
                 "origin": "CN",
                 "is_local": False,
             },
         ).json()
         # Ensure raw API key is never returned
+        # quality-gate-ignore: SEC-004 fake fixture used to assert masking
         assert "sk-deepseek-secret-key-9999" not in json.dumps(prov_cloud_cn)
         assert prov_cloud_cn["api_key_masked"] == "sk-...9999"
 
@@ -351,6 +353,7 @@ def test_full_api_lifecycle_setup_chains_copy_policy_export():
         exported_json_str = exp_res.text
         exported_obj = json.loads(exported_json_str)
         assert exported_obj["prompt_count"] == 3
+        # quality-gate-ignore: SEC-004 fake fixture used to assert scrubber behavior
         assert "sk-deepseek-secret-key-9999" not in exported_json_str
 
         imp_res = client.post(
@@ -438,3 +441,51 @@ def test_master_key_file_is_created_once_and_reused(monkeypatch, tmp_path):
     first = security.get_master_key_bytes()
     assert security.get_master_key_bytes() == first
     assert oct((tmp_path / "master.key").stat().st_mode & 0o777) == "0o600"
+
+
+def test_chain_requires_two_distinct_owned_prompts():
+    client = TestClient(app)
+    setup_res = client.post(
+        "/api/auth/setup",
+        json={"email": "chain-owner@example.com", "password": "ChainOwner!2026"},
+    )
+    assert setup_res.status_code == 200, setup_res.text
+    headers = {"X-CSRF-Token": setup_res.json()["csrf_token"]}
+
+    p1 = client.post("/api/prompts", headers=headers, json={"title": "Chain step one", "body": "First."})
+    p2 = client.post("/api/prompts", headers=headers, json={"title": "Chain step two", "body": "Second."})
+    assert p1.status_code == 201 and p2.status_code == 201
+    p1_id, p2_id = p1.json()["id"], p2.json()["id"]
+
+    one_step = client.post(
+        "/api/chains",
+        headers=headers,
+        json={"name": "One step", "steps": [{"prompt_id": p1_id, "step_number": 1}]},
+    )
+    assert one_step.status_code == 400, one_step.text
+
+    repeated = client.post(
+        "/api/chains",
+        headers=headers,
+        json={
+            "name": "Repeated",
+            "steps": [
+                {"prompt_id": p1_id, "step_number": 1},
+                {"prompt_id": p1_id, "step_number": 2},
+            ],
+        },
+    )
+    assert repeated.status_code == 400, repeated.text
+
+    valid = client.post(
+        "/api/chains",
+        headers=headers,
+        json={
+            "name": "Valid",
+            "steps": [
+                {"prompt_id": p1_id, "step_number": 1},
+                {"prompt_id": p2_id, "step_number": 2},
+            ],
+        },
+    )
+    assert valid.status_code == 201, valid.text

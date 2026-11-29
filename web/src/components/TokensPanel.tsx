@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { KeyRound } from "lucide-react";
 import { apiFetch, copyToClipboardWithFallback } from "../api";
 
 type Scope = "copy-only" | "read" | "write";
@@ -119,7 +120,7 @@ export default function TokensPanel({
     <div className="p-5 rounded-xl border border-zinc-300 dark:border-zinc-800 bg-white dark:bg-zinc-900 space-y-4">
       <div>
         <h3 className="font-bold text-sm">Personal Access Tokens</h3>
-        <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-zinc-600 dark:text-zinc-400">
           Tokens let the <code>vault</code> CLI and the browser extension sign in as you. Give each device its own token
           with the smallest scope it needs. No token can manage providers, keys, users, or settings.
         </p>
@@ -143,7 +144,7 @@ export default function TokensPanel({
             <button
               type="button"
               onClick={copyCreated}
-              className="px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold"
+              className="px-3 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-zinc-950 text-xs font-semibold"
             >
               Copy token
             </button>
@@ -207,27 +208,34 @@ export default function TokensPanel({
           type="button"
           onClick={createToken}
           disabled={creating}
-          className="px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 disabled:opacity-60 text-white text-sm font-semibold"
+          className="w-full md:w-auto px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 disabled:opacity-60 text-zinc-950 text-sm font-semibold"
         >
           {creating ? "Creating..." : "Create token"}
         </button>
       </div>
-      <p className="text-xs text-zinc-500">{SCOPE_OPTIONS.find((o) => o.value === scope)?.help}</p>
+      <p className="text-xs text-zinc-600 dark:text-zinc-400">{SCOPE_OPTIONS.find((o) => o.value === scope)?.help}</p>
 
       <div className="border-t border-zinc-200 dark:border-zinc-800 pt-3">
         {loading ? (
-          <p className="text-xs text-zinc-500">Loading tokens...</p>
+          <p className="text-xs text-zinc-600 dark:text-zinc-400">Loading tokens...</p>
         ) : error ? (
-          <p className="text-xs text-red-600">Could not load tokens: {error}</p>
+          <p className="text-xs text-red-600 dark:text-red-400">Could not load tokens: {error}</p>
         ) : tokens.length === 0 ? (
-          <p className="text-xs text-zinc-500">No active tokens.</p>
+          <div className="py-6 text-center space-y-2">
+            <KeyRound className="w-8 h-8 mx-auto text-amber-600 dark:text-amber-400" />
+            <p className="text-sm font-semibold">No tokens yet</p>
+            <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-sm mx-auto">
+              Create a token above for the <code>vault</code> CLI or browser extension. It will
+              appear here with its scope, expiry, and last use so you can revoke it anytime.
+            </p>
+          </div>
         ) : (
           <ul className="divide-y divide-zinc-200 dark:divide-zinc-800" aria-label="Active tokens">
             {tokens.map((t) => (
               <li key={t.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-sm font-semibold truncate">{t.name}</p>
-                  <p className="text-xs text-zinc-500">
+        <p className="text-xs text-zinc-600 dark:text-zinc-400">
                     <code>{t.token_prefix}...</code> · {t.scopes.join(", ")} · created {formatDate(t.created_at)} ·
                     expires {formatDate(t.expires_at)} · last used {t.last_used_at ? formatDate(t.last_used_at) : "never"}
                   </p>

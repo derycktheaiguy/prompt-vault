@@ -1,29 +1,26 @@
 import { test, expect } from "@playwright/test";
+import { signInOrSetup, uniqueLabel } from "./helpers";
 
 test.describe("Prompt Vault End-to-End Flow (Section 12)", () => {
   test("Setup Wizard, Create, Fill & Copy, Copy for Claude, Alt+1, Quick Form Builder, Theme Toggle", async ({
     page,
   }) => {
-    await page.goto("/");
+    // 1. Idempotent entry: setup wizard on a fresh vault, otherwise sign in.
+    await signInOrSetup(page);
 
-    // 1. First-Run Setup Wizard (if fresh install)
-    const setupHeading = page.getByText("First-Run Setup Wizard");
-    if (await setupHeading.isVisible({ timeout: 3000 }).catch(() => false)) {
-      await page.getByPlaceholder("admin@yourdomain.local").fill("owner@example.com");
-      await page.getByPlaceholder("Minimum 8 characters").fill("SuperSecurePassword!2026");
-      await page.getByRole("button", { name: "Initialize Vault & Create Admin" }).click();
-    }
+    await expect(page.getByText("Prompt Vault").first()).toBeVisible({
+      timeout: 10_000,
+    });
 
-    await expect(page.getByText("Prompt Vault").first()).toBeVisible({ timeout: 10000 });
-
-    // 2. Create a Prompt with a [VARIABLE]
-    await page.getByRole("button", { name: "New Prompt" }).click();
-    await page.getByPlaceholder("Prompt Title").fill("E2E Outreach Test");
+    // 2. Create a Prompt with a [VARIABLE] (unique title so re-runs never collide)
+    const title = uniqueLabel("E2E Outreach");
+    await page.getByRole("banner").getByRole("button", { name: "New Prompt" }).click();
+    await page.getByPlaceholder("Prompt Title").fill(title);
     await page
       .getByPlaceholder(/Prompt body/)
       .fill("Act as an advisor for [COMPANY_NAME]. Write a concise pitch.");
     await page.getByRole("button", { name: "Save Prompt" }).click();
-    await expect(page.getByText("E2E Outreach Test").first()).toBeVisible();
+    await expect(page.getByText(title).first()).toBeVisible();
 
     // 3. Select Copy for: Claude (XML) & Fill & Copy
     await page.locator("select").filter({ hasText: "Claude (XML)" }).selectOption("claude");

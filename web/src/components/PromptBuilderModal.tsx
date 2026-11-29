@@ -167,7 +167,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider mb-1.5">
               WHAT SHOULD THE AI DO?{" "}
-              <span className="text-zinc-500 font-normal lowercase">(required)</span>
+              <span className="text-zinc-600 dark:text-zinc-400 font-normal lowercase">(required)</span>
             </label>
             <textarea
               rows={3}
@@ -182,7 +182,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider mb-1.5">
                 ROLE{" "}
-                <span className="text-zinc-500 font-normal lowercase">
+                <span className="text-zinc-600 dark:text-zinc-400 font-normal lowercase">
                   (who it should act as)
                 </span>
               </label>
@@ -197,7 +197,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider mb-1.5">
                 AUDIENCE{" "}
-                <span className="text-zinc-500 font-normal lowercase">
+                <span className="text-zinc-600 dark:text-zinc-400 font-normal lowercase">
                   (who reads the result)
                 </span>
               </label>
@@ -214,7 +214,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider mb-1.5">
               CONTEXT{" "}
-              <span className="text-zinc-500 font-normal lowercase">
+              <span className="text-zinc-600 dark:text-zinc-400 font-normal lowercase">
                 (what it needs to know: facts, background, your draft)
               </span>
             </label>
@@ -289,7 +289,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
             <div>
               <label className="block text-xs font-bold uppercase tracking-wider mb-1.5">
                 EXAMPLE{" "}
-                <span className="text-zinc-500 font-normal lowercase">
+                <span className="text-zinc-600 dark:text-zinc-400 font-normal lowercase">
                   (optional: a sample of what good looks like)
                 </span>
               </label>
@@ -306,7 +306,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
           <div>
             <label className="block text-xs font-bold uppercase tracking-wider mb-1.5">
               RULES{" "}
-              <span className="text-zinc-500 font-normal lowercase">
+              <span className="text-zinc-600 dark:text-zinc-400 font-normal lowercase">
                 (one per line: must do / must avoid)
               </span>
             </label>
@@ -369,7 +369,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
               Output Format, Constraints, Success Criteria, Platform, Context) and asks up to 3
               questions per round until the Clarity estimate reaches 95% (and no dimension is below 80%).
             </p>
-            <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
               <textarea
                 rows={3}
                 value={draftInput}
@@ -382,7 +382,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
               type="button"
               disabled={loading || !draftInput.trim()}
               onClick={handleStartClaritySession}
-              className="mt-3 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded text-sm font-semibold"
+              className="mt-3 px-4 py-2 bg-amber-600 hover:bg-amber-500 text-zinc-950 rounded text-sm font-semibold"
             >
               Evaluate Clarity &amp; Start Session
             </button>
@@ -402,11 +402,11 @@ export const PromptBuilderModal: React.FC<Props> = ({
                     <span className="font-bold text-sm">
                       {claritySession.clarity.label}: {claritySession.clarity.weighted_score}%
                     </span>
-                    <span className="text-xs text-zinc-500">
+                    <span className="text-xs text-zinc-600 dark:text-zinc-400">
                       (Target: 95%+ weighted, min 80% per dimension | Round {claritySession.round_count})
                     </span>
                   </div>
-                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-400">
+                  <span className="text-xs font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-700 dark:text-amber-400">
                     Weakest: {claritySession.clarity.weakest_dimension} (
                     {claritySession.clarity.min_dimension_score}%)
                   </span>
@@ -426,7 +426,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
                       className="text-xs p-1.5 rounded bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex justify-between"
                     >
                       <span className="truncate">{dim}</span>
-                      <span className={`font-mono font-bold ${score >= 80 ? "text-emerald-500" : "text-amber-500"}`}>
+                      <span className={`font-mono font-bold ${score >= 80 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
                         {score}%
                       </span>
                     </div>
@@ -445,7 +445,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
                       key={idx}
                       className="p-3 rounded border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 space-y-2"
                     >
-                      <div className="text-xs font-mono text-amber-500 uppercase">
+                      <div className="text-xs font-mono text-amber-700 dark:text-amber-400 uppercase">
                         Dimension: {q.dimension}
                       </div>
                       <p className="text-sm font-medium">{q.question}</p>
@@ -462,7 +462,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
                             }
                             className={`text-xs px-2.5 py-1 rounded border transition ${
                               questionAnswers[idx] === `${q.dimension}: ${opt}`
-                                ? "bg-amber-600 text-white border-amber-600"
+                                ? "bg-amber-600 text-zinc-950 border-amber-600"
                                 : "bg-white dark:bg-zinc-900 border-zinc-300 dark:border-zinc-700 hover:border-amber-500"
                             }`}
                           >
@@ -487,7 +487,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
                       type="button"
                       disabled={loading}
                       onClick={() => handleSubmitClarityAnswers(false)}
-                      className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white rounded text-sm font-semibold"
+                      className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-zinc-950 rounded text-sm font-semibold"
                     >
                       Submit Answers &amp; Re-Score
                     </button>
@@ -515,7 +515,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-base font-bold">{builtResult.title}</h3>
-              <p className="text-xs text-zinc-500">{builtResult.summary}</p>
+              <p className="text-xs text-zinc-600 dark:text-zinc-400">{builtResult.summary}</p>
             </div>
             <div className="flex items-center gap-2">
               <div className="flex rounded border border-zinc-300 dark:border-zinc-700 overflow-hidden text-xs">
@@ -523,7 +523,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
                   type="button"
                   onClick={() => setVariationView("main")}
                   className={`px-2.5 py-1 ${
-                    variationView === "main" ? "bg-amber-600 text-white" : "bg-transparent"
+                    variationView === "main" ? "bg-amber-600 text-zinc-950" : "bg-transparent"
                   }`}
                 >
                   Standard 6-Section
@@ -532,7 +532,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
                   type="button"
                   onClick={() => setVariationView("shorter")}
                   className={`px-2.5 py-1 ${
-                    variationView === "shorter" ? "bg-amber-600 text-white" : "bg-transparent"
+                    variationView === "shorter" ? "bg-amber-600 text-zinc-950" : "bg-transparent"
                   }`}
                 >
                   Shorter Variation
@@ -541,7 +541,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
                   type="button"
                   onClick={() => setVariationView("detailed")}
                   className={`px-2.5 py-1 ${
-                    variationView === "detailed" ? "bg-amber-600 text-white" : "bg-transparent"
+                    variationView === "detailed" ? "bg-amber-600 text-zinc-950" : "bg-transparent"
                   }`}
                 >
                   Detailed Variation
@@ -553,7 +553,7 @@ export const PromptBuilderModal: React.FC<Props> = ({
                   await copyToClipboardWithFallback(currentDisplayedPrompt());
                   showToast("Copied built prompt to clipboard!");
                 }}
-                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded text-xs font-bold flex items-center gap-1.5"
+                className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-zinc-950 rounded text-xs font-bold flex items-center gap-1.5"
               >
                 <Copy className="w-3.5 h-3.5" />
                 Copy Built Prompt
